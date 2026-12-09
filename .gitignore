@@ -20,7 +20,8 @@ plugin.dll
 _autosave-*
 *.bak
 fp-info-cache
-production/
+/hardware/production/
+/hardware/Front-Panel/production/
 
 # Python
 __pycache__/
