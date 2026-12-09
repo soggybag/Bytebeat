@@ -1,0 +1,27 @@
+# Rack SDK (if downloaded here; the Makefile falls back to ../CVSpeak/sdk/Rack-SDK)
+sdk/
+
+# Build output
+build/
+dist/
+dep/
+plugin.dylib
+plugin.so
+plugin.dll
+*.o
+*.wav
+
+.DS_Store
+
+# KiCad (hardware, later)
+*.kicad_prl
+*-backups/
+~*.lck
+_autosave-*
+*.bak
+fp-info-cache
+production/
+
+# Python
+__pycache__/
+*.rpt

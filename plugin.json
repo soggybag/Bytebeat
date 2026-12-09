@@ -1,0 +1,27 @@
+{
+  "slug": "Bytebeat",
+  "name": "Bytebeat",
+  "version": "2.0.0",
+  "license": "GPL-3.0-or-later",
+  "brand": "Super-Freq",
+  "author": "Mitchell Hudson",
+  "authorEmail": "",
+  "authorUrl": "https://super-freq.com",
+  "pluginUrl": "",
+  "manualUrl": "",
+  "sourceUrl": "",
+  "donateUrl": "",
+  "changelogUrl": "",
+  "modules": [
+    {
+      "slug": "Bytebeat",
+      "name": "Bytebeat",
+      "description": "Two-channel bytebeat generator (GlitchStorm equations) with linked or free channels and lo-fi effects",
+      "tags": [
+        "Oscillator",
+        "Noise",
+        "Delay"
+      ]
+    }
+  ]
+}

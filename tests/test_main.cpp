@@ -1,0 +1,197 @@
+// Desktop tests for the shared core: `make test`.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+#include "bytebeat/engine.h"
+#include "bytebeat/equations.h"
+
+using namespace bytebeat;
+
+static int failures = 0;
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        if (!(cond)) {                                                       \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+            failures++;                                                      \
+        }                                                                    \
+    } while (0)
+
+// Every equation at the corners and middle of its a/b/c ranges, over 2^20 values of t and a few near the wrap.
+// The point is that nothing traps (x % 0, x / 0) under -fsanitize=undefined (`make test-ubsan`).
+static void testEquationsSafe() {
+    unsigned long sum = 0;
+    for (int e = 0; e < kNumEquations; e++) {
+        const Equation& q = kEquations[e];
+        const uint32_t av[] = {q.aMin, (uint32_t)(q.aMin + q.aMax) / 2, q.aMax};
+        const uint32_t bv[] = {q.bMin, (uint32_t)(q.bMin + q.bMax) / 2, q.bMax};
+        const uint32_t cv[] = {q.cMin, (uint32_t)(q.cMin + q.cMax) / 2, q.cMax};
+        for (uint32_t a : av)
+            for (uint32_t b : bv)
+                for (uint32_t c : cv) {
+                    for (uint32_t t = 0; t < (1u << 20); t += 7) sum += q.fn(t, a, b, c);
+                    for (uint32_t t = 0xFFFFFF00u; t != 0; t++) sum += q.fn(t, a, b, c);
+                }
+    }
+    CHECK(sum > 0);
+}
+
+// Each equation should actually move (not a constant) somewhere in the middle of its ranges.
+static void testEquationsMove() {
+    for (int e = 0; e < kNumEquations; e++) {
+        const Equation& q = kEquations[e];
+        const uint32_t a = (q.aMin + q.aMax) / 2, b = (q.bMin + q.bMax) / 2, c = (q.cMin + q.cMax) / 2;
+        uint8_t lo = 255, hi = 0;
+        for (uint32_t t = 0; t < 200000; t++) {
+            const uint8_t s = q.fn(t, a, b, c);
+            lo = s < lo ? s : lo, hi = s > hi ? s : hi;
+        }
+        if (hi - lo < 16) std::printf("note: equation %d spans only %d..%d at mid settings\n", e, lo, hi);
+    }
+}
+
+static void run(Engine& e, int n, float* lastA = nullptr, float* lastB = nullptr) {
+    float a = 0, b = 0;
+    for (int i = 0; i < n; i++) {
+        e.process(a, b);
+        if (!(std::isfinite(a) && std::isfinite(b) && std::fabs(a) <= 1.01f && std::fabs(b) <= 1.01f)) {
+            CHECK(!"output out of range");
+            return;
+        }
+    }
+    if (lastA) *lastA = a;
+    if (lastB) *lastB = b;
+}
+
+static void testLinkedOffset() {
+    Engine e;
+    e.init(48000);
+    e.in.knob[K_PITCH] = 4.f / 7.f;   // 2^12 = 4096 Hz
+    e.in.spread = 0.f;
+    run(e, 4800);
+    CHECK(std::fabs(e.rate(0) - 4096.f) < 1.f);
+    CHECK(e.t(0) == e.t(1));          // SPREAD 0: identical channels
+    e.in.spread = 0.5f;
+    run(e, 64);
+    CHECK(e.t(1) - e.t(0) == 16384);  // 0.5^2 * 65536
+}
+
+static void testDetuneDrifts() {
+    Engine e;
+    e.init(48000);
+    e.state.spread = Spread::Detune;
+    e.in.spread = 1.f;
+    run(e, 48000);
+    const double ratio = (double)e.t(1) / (double)e.t(0);
+    CHECK(std::fabs(ratio - std::exp2(1.0 / 12.0)) < 0.01);
+}
+
+static void testNeighbour() {
+    Engine e;
+    e.init(48000);
+    e.state.spread = Spread::Neighbour;
+    e.in.knob[K_ALGO] = 3.5f / kNumEquations;
+    e.in.spread = 2.f / (kNumEquations - 1);
+    run(e, 64);
+    CHECK(e.algo(0) == 3);
+    CHECK(e.algo(1) == 5);
+}
+
+static void testFreeModePickup() {
+    Engine e;
+    e.init(48000);
+    e.in.knob[K_PITCH] = 0.2f;
+    run(e, 64);
+    e.pressLink();                    // free, editing A; both start at the knobs
+    CHECK(!e.state.linked && !e.state.editB);
+    e.in.knob[K_PITCH] = 0.8f;        // A follows the knob
+    run(e, 64);
+    CHECK(std::fabs(e.state.stored[0][K_PITCH] - 0.8f) < 1e-6f);
+    CHECK(std::fabs(e.state.stored[1][K_PITCH] - 0.2f) < 1e-6f);
+    e.pressEdit();                    // now editing B: the knob (0.8) must not jump B (0.2)
+    e.in.knob[K_PITCH] = 0.7f;
+    run(e, 64);
+    CHECK(std::fabs(e.state.stored[1][K_PITCH] - 0.2f) < 1e-6f);
+    CHECK(e.lights().pickupPending);
+    e.in.knob[K_PITCH] = 0.19f;       // passes B's value: picked up
+    run(e, 64);
+    e.in.knob[K_PITCH] = 0.3f;
+    run(e, 64);
+    CHECK(std::fabs(e.state.stored[1][K_PITCH] - 0.3f) < 1e-6f);
+    CHECK(std::fabs(e.state.stored[0][K_PITCH] - 0.8f) < 1e-6f);
+    CHECK(e.rate(0) > e.rate(1));
+}
+
+static void testReset() {
+    Engine e;
+    e.init(48000);
+    run(e, 10000);
+    CHECK(e.t(0) > 0);
+    e.in.reset = true;
+    run(e, 1);
+    CHECK(e.t(0) < 2);
+}
+
+// Free-running delay: FX TIME 0 = 10 ms, 1 = 2 s; the wet signal differs from the dry one.
+static void testDelayTime() {
+    Engine wet, dry;
+    wet.init(48000), dry.init(48000);
+    wet.in.fxTime = dry.in.fxTime = 0.f;
+    wet.in.fxAmount = 1.f;
+    double diff = 0;
+    for (int i = 0; i < 48000; i++) {
+        float a, b, c, d;
+        wet.process(a, b), dry.process(c, d);
+        diff += (double)std::fabs(a - c);
+    }
+    CHECK(std::fabs(wet.delayTime(0) - 0.01f) < 0.001f);
+    CHECK(diff > 100.0);
+    wet.in.fxTime = 1.f;
+    run(wet, 96000);
+    CHECK(std::fabs(wet.delayTime(0) - 2.f) < 0.01f);
+}
+
+// With CLOCK patched, FX TIME picks a division of the clock period.
+static void testClockedDelay() {
+    Engine e;
+    e.init(48000);
+    e.in.fxTime = 0.5f;               // index 4 of 9: 2/3 of the period
+    for (int beat = 0; beat < 8; beat++) {
+        e.in.clock = true;
+        run(e, 10);
+        e.in.clock = false;
+        run(e, 12000 - 10);           // 0.25 s period
+    }
+    CHECK(std::fabs(e.delayTime(0) - 0.25f * 2.f / 3.f) < 0.005f);
+}
+
+static void testFxAll() {
+    for (int f = 0; f < (int)Fx::Count; f++)
+        for (float t : {0.f, 0.5f, 1.f})
+            for (float amt : {0.f, 0.5f, 1.f}) {
+                Engine e;
+                e.init(44100);
+                e.state.fx = (Fx)f;
+                e.in.fxTime = t, e.in.fxAmount = amt;
+                run(e, 4410);
+            }
+}
+
+int main() {
+    testEquationsSafe();
+    testEquationsMove();
+    testLinkedOffset();
+    testDetuneDrifts();
+    testNeighbour();
+    testFreeModePickup();
+    testReset();
+    testDelayTime();
+    testClockedDelay();
+    testFxAll();
+    if (failures) {
+        std::printf("%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("all tests passed (%d equations)\n", kNumEquations);
+    return 0;
+}

@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "Bytebeat")(type "KiCad")(uri "${KIPRJMOD}/Bytebeat.kicad_sym")(options "")(descr "Bytebeat project symbols"))
+)
