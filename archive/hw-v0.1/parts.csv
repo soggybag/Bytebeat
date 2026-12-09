@@ -1,0 +1,159 @@
+Reference,Value,Footprint,Side,X mm,Y mm,Rotation,LCSC,Fitted by
+C1,10u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,157.0,140.0,90.0,C15850,JLC
+C2,10u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,111.0,150.25,0.0,C15850,JLC
+C3,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,112.25,132.5,90.0,C49678,JLC
+C4,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,107.75,136.5,0.0,C49678,JLC
+C5,10u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,105.75,147.25,90.0,C15850,JLC
+C6,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,117.75,154.5,90.0,C49678,JLC
+C7,22u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,114.25,157.0,0.0,C45783,JLC
+C8,22u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,113.25,100.0,90.0,C45783,JLC
+C9,1u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,121.0,100.0,90.0,C28323,JLC
+C10,1u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,121.75,103.25,0.0,C28323,JLC
+C11,10u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,117.75,93.25,0.0,C15850,JLC
+C12,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,156.25,109.0,0.0,C49678,JLC
+C13,10u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,156.25,111.5,0.0,C15850,JLC
+C14,1u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,142.0,142.0,90.0,C28323,JLC
+C15,1u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,124.0,135.5,90.0,C28323,JLC
+C16,1u,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,156.25,130.75,0.0,C28323,JLC
+C17,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,124.5,107.75,90.0,C49678,JLC
+C18,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,146.75,99.75,0.0,C49678,JLC
+C19,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,153.0,148.5,90.0,C49678,JLC
+C20,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,149.75,114.5,0.0,C49678,JLC
+C21,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,148.25,153.5,90.0,C49678,JLC
+C22,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,156.25,148.75,0.0,C49678,JLC
+C23,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,114.75,159.25,0.0,C49678,JLC
+C24,100n,Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder,back,115.75,131.25,0.0,C49678,JLC
+D1,1N5819WS,Diode_SMD:D_SOD-323,back,137.0,136.0,90.0,C191023,JLC
+D2,1N5819WS,Diode_SMD:D_SOD-323,back,137.25,148.5,90.0,C191023,JLC
+D3,1N5819WS,Diode_SMD:D_SOD-323,back,151.25,100.0,0.0,C191023,JLC
+D4,BAT54S,Package_TO_SOT_SMD:SOT-23,back,132.25,125.75,0.0,C19726,JLC
+D5,BAT54S,Package_TO_SOT_SMD:SOT-23,back,136.5,116.5,90.0,C19726,JLC
+D6,BAT54S,Package_TO_SOT_SMD:SOT-23,back,136.75,120.5,0.0,C19726,JLC
+D7,BAT54S,Package_TO_SOT_SMD:SOT-23,back,136.75,124.75,0.0,C19726,JLC
+D8,BAT54S,Package_TO_SOT_SMD:SOT-23,back,143.75,117.75,0.0,C19726,JLC
+D9,BAT54S,Package_TO_SOT_SMD:SOT-23,back,156.0,119.0,0.0,C19726,JLC
+D10,BAT54S,Package_TO_SOT_SMD:SOT-23,back,156.25,114.75,0.0,C19726,JLC
+D11,BAT54S,Package_TO_SOT_SMD:SOT-23,back,133.0,107.75,0.0,C19726,JLC
+D12,1N4148W,Diode_SMD:D_SOD-123,back,129.0,103.25,90.0,C81598,JLC
+D13,1N4148W,Diode_SMD:D_SOD-123,back,139.75,103.5,0.0,C81598,JLC
+D_LED1,ALGO 8,LED_THT:LED_D3.0mm,front,119.47,63.6,0.0,,hand
+D_LED2,ALGO 4,LED_THT:LED_D3.0mm,front,119.47,67.6,0.0,,hand
+D_LED3,ALGO 2,LED_THT:LED_D3.0mm,front,119.47,71.6,0.0,,hand
+D_LED4,ALGO 1,LED_THT:LED_D3.0mm,front,119.47,75.6,0.0,,hand
+D_LED5,DLY,LED_THT:LED_D3.0mm,front,103.73,103.5,0.0,,hand
+D_LED6,XOR,LED_THT:LED_D3.0mm,front,109.73,103.5,0.0,,hand
+D_LED7,BIT,LED_THT:LED_D3.0mm,front,115.73,103.5,0.0,,hand
+D_LED8,STATUS G/R,LED_THT:LED_D3.0mm-3,front,140.22,122.34,90.0,,hand
+J1,ALGO,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,108.5,128.02,0.0,,hand
+J2,A,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,123.2,128.02,0.0,,hand
+J3,B,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,137.8,128.02,0.0,,hand
+J4,C,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,152.5,128.02,0.0,,hand
+J5,PITCH,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,108.5,141.52,0.0,,hand
+J6,SPREAD,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,123.2,141.52,0.0,,hand
+J7,TIME,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,137.8,141.52,0.0,,hand
+J8,AMOUNT,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,152.5,141.52,0.0,,hand
+J9,RESET,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,108.5,155.02,0.0,,hand
+J10,CLOCK,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,123.2,155.02,0.0,,hand
+J11,OUT A,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,137.8,155.02,0.0,,hand
+J12,OUT B,Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical_CircularHoles,front,152.5,155.02,0.0,,hand
+J13,EURO_PWR_2x5,Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical,back,131.77,136.0,180.0,,hand
+L1,4.7u,Inductor_SMD:L_Bourns-SRN4018,back,115.75,149.75,0.0,C780206,JLC
+Q1,MMBT3904,Package_TO_SOT_SMD:SOT-23,back,131.5,82.0,90.0,C20526,JLC
+Q2,MMBT3904,Package_TO_SOT_SMD:SOT-23,back,140.25,81.75,0.0,C20526,JLC
+R1,33k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,141.75,146.25,90.0,C17633,JLC
+R2,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,145.75,148.0,0.0,C17444,JLC
+R3,20k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,148.25,125.0,0.0,C4328,JLC
+R4,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,151.0,135.0,90.0,C149504,JLC
+R5,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,144.5,150.25,0.0,C17513,JLC
+R6,20k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,144.5,121.75,90.0,C4328,JLC
+R7,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,144.0,128.25,0.0,C149504,JLC
+R8,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,149.75,148.0,0.0,C17513,JLC
+R9,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,121.75,135.5,90.0,C17444,JLC
+R10,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,120.5,139.5,90.0,C17414,JLC
+R11,20k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,156.75,127.25,90.0,C4328,JLC
+R12,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,156.0,123.0,90.0,C17444,JLC
+R13,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,105.75,142.25,90.0,C149504,JLC
+R14,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,109.25,147.75,0.0,C17444,JLC
+R15,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,119.5,134.25,90.0,C17513,JLC
+R16,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,116.0,136.0,0.0,C149504,JLC
+R17,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,112.0,136.0,0.0,C17444,JLC
+R18,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,121.75,127.0,90.0,C17513,JLC
+R19,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,120.5,144.75,90.0,C149504,JLC
+R20,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,115.5,133.75,0.0,C17444,JLC
+R21,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,125.25,125.5,0.0,C17513,JLC
+R22,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,140.75,150.25,90.0,C149504,JLC
+R23,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,124.0,148.5,90.0,C17444,JLC
+R24,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,129.0,128.75,0.0,C17513,JLC
+R25,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,133.75,153.25,0.0,C149504,JLC
+R26,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,148.5,150.25,0.0,C17444,JLC
+R27,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,148.0,128.25,0.0,C17513,JLC
+R28,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,145.0,152.5,0.0,C149504,JLC
+R29,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,153.25,135.5,90.0,C17444,JLC
+R30,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,144.0,126.0,0.0,C17513,JLC
+R31,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,155.25,145.5,90.0,C149504,JLC
+R32,12k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,155.75,135.25,90.0,C17444,JLC
+R33,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,152.25,125.0,0.0,C17513,JLC
+R34,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,121.75,149.0,90.0,C149504,JLC
+R35,33k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,133.0,128.75,0.0,C17633,JLC
+R36,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,141.0,114.5,0.0,C17513,JLC
+R37,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,119.5,124.75,90.0,C149504,JLC
+R38,33k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,128.5,107.0,0.0,C17633,JLC
+R39,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,135.5,81.0,0.0,C17414,JLC
+R40,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,125.25,122.25,90.0,C149504,JLC
+R41,33k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,131.5,103.5,90.0,C17633,JLC
+R42,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,144.5,81.5,0.0,C17414,JLC
+R43,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,145.25,114.75,0.0,C149504,JLC
+R44,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,126.0,99.0,0.0,C17414,JLC
+R45,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,142.0,99.0,0.0,C17414,JLC
+R46,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,155.0,106.75,0.0,C17414,JLC
+R47,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,114.25,71.5,0.0,C17513,JLC
+R48,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,111.0,71.75,90.0,C17513,JLC
+R49,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,118.25,81.0,0.0,C17513,JLC
+R50,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,122.25,81.0,0.0,C17513,JLC
+R51,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,112.75,90.5,0.0,C17513,JLC
+R52,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,117.0,91.0,0.0,C17513,JLC
+R53,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,122.5,91.0,0.0,C17513,JLC
+R54,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,134.75,100.25,0.0,C17513,JLC
+R55,1k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,back,138.25,99.75,90.0,C17513,JLC
+RV1,ALGO B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,108.5,75.5,90.0,,hand
+RV2,PITCH B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,127.98,75.5,90.0,,hand
+RV3,SPREAD B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,147.46,75.5,90.0,,hand
+RV4,A B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,108.5,93.0,90.0,,hand
+RV5,B B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,127.98,93.0,90.0,,hand
+RV6,C B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,147.46,93.0,90.0,,hand
+RV7,TIME B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,127.98,111.0,90.0,,hand
+RV8,AMOUNT B10K,Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical,front,147.46,111.0,90.0,,hand
+SW1,FX,Bytebeat:SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064,front,111.0,119.8,0.0,,hand
+SW2,LINK,Bytebeat:SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064,front,130.48,119.8,0.0,,hand
+SW3,A/B,Bytebeat:SW_Push_Round_D12mm_P5.00mm_DAIER_TSL-A064,front,149.96,119.8,0.0,,hand
+TP1,+12V,TestPoint:TestPoint_Pad_D1.5mm,back,130.25,154.0,0.0,,hand
+TP2,-12V,TestPoint:TestPoint_Pad_D1.5mm,back,134.25,156.0,0.0,,hand
+TP3,+5V,TestPoint:TestPoint_Pad_D1.5mm,back,118.25,158.5,0.0,,hand
+TP4,+3V3,TestPoint:TestPoint_Pad_D1.5mm,back,110.5,99.75,0.0,,hand
+TP5,+3.3VA,TestPoint:TestPoint_Pad_D1.5mm,back,111.0,106.5,0.0,,hand
+TP6,VSYS,TestPoint:TestPoint_Pad_D1.5mm,back,107.5,99.25,0.0,,hand
+TP7,GND,TestPoint:TestPoint_THTPad_D2.0mm_Drill1.0mm,back,130.75,157.5,0.0,,hand
+TP8,GND,TestPoint:TestPoint_THTPad_D2.0mm_Drill1.0mm,back,145.25,155.25,0.0,,hand
+TP9,CV_BIAS,TestPoint:TestPoint_Pad_D1.5mm,back,119.75,130.5,0.0,,hand
+TP10,VOCT_BIAS,TestPoint:TestPoint_Pad_D1.5mm,back,140.25,125.25,0.0,,hand
+TP11,OUT_BIAS,TestPoint:TestPoint_Pad_D1.5mm,back,148.75,157.0,0.0,,hand
+TP12,ADC_PITCH,TestPoint:TestPoint_Pad_D1.5mm,back,133.25,114.0,0.0,,hand
+TP13,ADC_MUX_A,TestPoint:TestPoint_Pad_D1.5mm,back,129.5,99.25,0.0,,hand
+TP14,ADC_MUX_B,TestPoint:TestPoint_Pad_D1.5mm,back,130.25,113.75,0.0,,hand
+TP15,DAC_A,TestPoint:TestPoint_Pad_D1.5mm,back,155.0,99.75,0.0,,hand
+TP16,DAC_B,TestPoint:TestPoint_Pad_D1.5mm,back,127.0,113.75,0.0,,hand
+TP17,GATE_RESET,TestPoint:TestPoint_Pad_D1.5mm,back,136.0,75.0,0.0,,hand
+TP18,GATE_CLOCK,TestPoint:TestPoint_Pad_D1.5mm,back,140.25,75.25,0.0,,hand
+TP19,RUN,TestPoint:TestPoint_Pad_D1.5mm,back,123.5,114.25,0.0,,hand
+TP20,SPARE_21,TestPoint:TestPoint_Pad_D1.5mm,back,143.75,75.0,0.0,,hand
+TP21,SPARE_22,TestPoint:TestPoint_Pad_D1.5mm,back,120.25,114.25,0.0,,hand
+TP22,MUX_B7,TestPoint:TestPoint_Pad_D1.5mm,back,125.0,118.5,0.0,,hand
+U1,Pico 2,Module:RaspberryPi_Pico_Common_THT,back,106.35,78.28,-90.0,,hand
+U2,MCP4822,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,back,150.0,105.0,90.0,C16040,JLC
+U3,TL074,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm,back,115.5,142.0,0.0,C6963,JLC
+U4,TL074,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm,back,145.0,133.25,90.0,C6963,JLC
+U5,TL074,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm,back,147.0,142.0,0.0,C6963,JLC
+U6,74HC4051,Package_SO:SOIC-16_3.9x9.9mm_P1.27mm,back,118.0,108.75,90.0,C132065,JLC
+U7,74HC4051,Package_SO:SOIC-16_3.9x9.9mm_P1.27mm,back,140.5,109.5,90.0,C132065,JLC
+U8,AP63205WU,Package_TO_SOT_SMD:TSOT-23-6,back,114.0,154.0,0.0,C2071056,JLC
+U9,TPS7A2033PDBVR,Package_TO_SOT_SMD:SOT-23-5,back,117.25,100.25,0.0,C2862740,JLC

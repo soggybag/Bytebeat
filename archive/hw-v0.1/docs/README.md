@@ -1,0 +1,36 @@
+# Bytebeat (working name)
+
+A two-channel bytebeat Eurorack module, prototyped in VCV Rack first (as CVSpeak was). The sound and control logic live in a shared core (`dsp/`) that the Pico 2 firmware will use unchanged. Plan and open questions: [PLAN.md](PLAN.md).
+
+```bash
+make            # build the VCV plugin (uses ../CVSpeak/sdk/Rack-SDK)
+make vcv-link   # once: symlink into Rack's plugin folder; then quit Rack, make, reopen
+make test       # core tests (make test-ubsan: with sanitizers)
+make render     # build/render/eq00..15.wav + fx.wav
+make panel      # res/Bytebeat.svg + src/panel_layout.hpp from tools/make_panel.py
+```
+
+## Panel (12 HP)
+
+| Control | Does |
+|---|---|
+| **ALGO** | Equation 0–15 (GlitchStorm's set), shown in binary on the 4 LEDs. CV: ±5 V = ±8 steps |
+| **PITCH** | How fast `t` runs: 256 Hz – 32.8 kHz. CV: 1 V/oct on top |
+| **A, B, C** | The equation's variables, each mapped to that equation's own range (as GlitchStorm). CV: ±5 V = ±50 % |
+| **SPREAD** | Linked mode: how far channel B departs from A. What it does is a context-menu choice: offset `t` (echo / width), detune (drift), shift A/B/C, or neighbour equation |
+| **LINK** | Tap: linked ↔ free. Going free, both channels start from the current knobs |
+| **A/B** + STATUS LED | Free mode: which channel the knobs edit (STATUS green = A, red = B). Amber = linked. Blinks until each knob passes the channel's stored value (pickup), so switching never jumps |
+| **FX** + DLY / XOR / BIT | Picks the effect. **TIME / AMOUNT** per effect: |
+| | DLY: lo-fi 8-bit delay, 10 ms – 2 s (a clock division when CLOCK is patched); AMOUNT = mix + feedback. Turning TIME while it plays warps the pitch like tape |
+| | XOR: cross-mod between the channels; TIME picks XOR / AND / OR / ring / minus, AMOUNT crossfades into it |
+| | BIT: TIME = sample-and-hold (1–32 samples), AMOUNT = bits (8 → 1) |
+| **RESET** | Rising edge: `t` = 0 on both channels |
+| **CLOCK** | Sets the delay time from the clock period |
+| **OUT A / OUT B** | ±5 V. DC removed (menu option); the hardware output is DC-coupled, so its firmware does the same |
+
+Context menu: SPREAD mode; where CVs go in free mode (both channels or A only); DC removal.
+
+## Notes
+
+- `dsp/src/equations.cpp` ports GlitchStorm's `equations.h` with safe shifts and divides (the AVR returned values where x86/ARM crash). AVR `int` is 16 bits, so a few equations differ slightly from the Nano in some settings.
+- The core runs at the host sample rate with a zero-order hold, as the hardware's DAC (MCP4822) will; the aliasing is part of the sound.
