@@ -251,7 +251,9 @@ for k, (jr, jl, net, u, unit) in enumerate(CV):
     rin = Rh('100k', X - 17.78, Y + 2.54, 'b', d='PITCH input, 1 % (calibrated)' if prec else 'CV input')
     W(P(jr, 'T'), P(rin, '1')); W(P(rin, '2'), mi)
     p = P(jr, 'S'); W(p, (p[0] + 2.54, p[1])); pw('GND', (p[0] + 2.54, p[1]))
-    s.noconnect(P(jr, 'TN'))
+    # TN to ground: unpatched, the jack's switch grounds the tip, so the input reads 0 V. Left open, the stage
+    # would sit at its bias and read +1.5 V (found 2026-12-09, before ordering).
+    p = P(jr, 'TN'); W(p, (p[0] + 2.54, p[1])); pw('GND', (p[0] + 2.54, p[1]))
     rf = Rh('33k' if prec else '12k', X, Y + 7.62, 'b', d='PITCH gain 0.33, 1 % (calibrated)' if prec else 'CV gain 0.12')
     W((X - 10.16, mi[1]), (X - 10.16, Y + 7.62), P(rf, '1')); W(P(rf, '2'), (X + 10.16, Y + 7.62), (X + 10.16, Y))
     ro = Rh('1k', X + 15.24, Y, 'b', d='ADC series / clamp R')

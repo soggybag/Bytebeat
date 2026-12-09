@@ -13,6 +13,7 @@
 #   make panel-preview  same, plus build/panel_preview.png with component outlines (macOS)
 #
 # Firmware (Pico SDK: sdk/pico-sdk, else CVSpeak's copy; see firmware/README.md):
+#   make firmware         build/firmware/bytebeat.uf2 (the module)
 #   make firmware-hwtest  build/firmware-hwtest/bytebeat_hwtest.uf2 (board bring-up test)
 
 ifneq ($(wildcard sdk/Rack-SDK/plugin.mk),)
@@ -50,7 +51,7 @@ DSP_HDR := $(wildcard dsp/include/bytebeat/*.h)
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: test test-ubsan render panel panel-preview vcv-link firmware-hwtest
+.PHONY: test test-ubsan render panel panel-preview vcv-link firmware firmware-hwtest
 
 $(DESKTOP)/tests: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
@@ -77,6 +78,10 @@ panel:
 	python3 tools/make_panel.py
 
 PICO_SDK ?= $(if $(wildcard sdk/pico-sdk),$(CURDIR)/sdk/pico-sdk,$(abspath ../CVSpeak/sdk/pico-sdk))
+
+firmware:
+	cmake -S firmware -B build/firmware -DPICO_SDK_PATH=$(PICO_SDK)
+	cmake --build build/firmware -j8 --target bytebeat
 
 firmware-hwtest:
 	cmake -S firmware -B build/firmware-hwtest -DPICO_SDK_PATH=$(PICO_SDK)

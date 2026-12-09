@@ -1,7 +1,8 @@
 # Bytebeat firmware for the Raspberry Pi Pico 2 (RP2350, Arm cores).
-#   make firmware-hwtest   (from the repository root)
+#   make firmware          (from the repository root): the module, build/firmware/bytebeat.uf2
+#   make firmware-hwtest   the bring-up test, build/firmware-hwtest/bytebeat_hwtest.uf2
 # Pico SDK: sdk/pico-sdk, else CVSpeak's copy (../CVSpeak/sdk/pico-sdk), or pass -DPICO_SDK_PATH.
-# Output: build/firmware-hwtest/bytebeat_hwtest.uf2. Hold BOOTSEL, plug in, drag it onto RP2350.
+# Flash: hold BOOTSEL, plug in, drag the .uf2 onto RP2350.
 
 cmake_minimum_required(VERSION 3.13)
 
@@ -41,3 +42,29 @@ pico_enable_stdio_usb(bytebeat_hwtest 1)            # debug text over USB serial
 pico_enable_stdio_uart(bytebeat_hwtest 0)           # GP0/GP1 are LEDs
 pico_set_program_name(bytebeat_hwtest "Bytebeat HW test")
 pico_add_extra_outputs(bytebeat_hwtest)
+
+# The module: the shared dsp/ engine (as the VCV plugin) on the panel.
+set(DSP ${CMAKE_CURRENT_LIST_DIR}/../dsp)
+file(GLOB DSP_SOURCES ${DSP}/src/*.cpp)
+add_executable(bytebeat
+    src/main.cpp
+    src/controls.cpp
+    src/settings.cpp
+    src/mcp4822.cpp
+    ${DSP_SOURCES}
+)
+target_include_directories(bytebeat PRIVATE src ${DSP}/include)
+target_compile_options(bytebeat PRIVATE -O2 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter)
+target_link_libraries(bytebeat
+    pico_stdlib
+    pico_multicore
+    hardware_adc
+    hardware_flash
+    hardware_spi
+    hardware_sync
+)
+pico_set_binary_type(bytebeat copy_to_ram)   # required: core 1 keeps running while core 0 writes the flash
+pico_enable_stdio_usb(bytebeat 1)
+pico_enable_stdio_uart(bytebeat 0)
+pico_set_program_name(bytebeat "Bytebeat")
+pico_add_extra_outputs(bytebeat)

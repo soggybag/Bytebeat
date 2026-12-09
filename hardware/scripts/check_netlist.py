@@ -56,6 +56,7 @@ def via(a, val):   # the other end of the resistor of value val on node a
         if r.startswith('R') and vals[r] == val: return (r, '2' if p == '1' else '1')
 for j, out, u, unit in CV:
     want(j, 'S', 'GND')
+    want(j, 'TN', 'GND')   # unpatched = 0 V (left open, the stage reads +1.5 V)
     r = via((j, 'T'), '100k')
     if not r or net[r] != net[(u, INV[unit])]: bad.append(f'{j} tip -> 100k -> {u} inv? {r}')
     want(u, NON[unit], 'VOCT_BIAS' if out == 'ADC_PITCH' else 'CV_BIAS')

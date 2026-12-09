@@ -31,7 +31,7 @@ struct Bytebeat : Module {
     dsp::BooleanTrigger fxButton, linkButton, editButton;
     dsp::SchmittTrigger resetIn, clockIn;
     dsp::ClockDivider lightDivider;
-    bool dcBlock = true;                 // the hardware output is AC coupled
+    bool dcBlock = true;                 // as the hardware firmware: its output is DC coupled, DC removed in code
     float dcX[2] = {}, dcY[2] = {}, dcK = 0.9995f;
     float blink = 0.f;
 
@@ -217,7 +217,7 @@ struct BytebeatWidget : ModuleWidget {
         menu->addChild(createIndexSubmenuItem(
             "CV in free mode", {"Both channels", "Channel A only"}, [&s]() { return (size_t)s.cvTarget; },
             [&s](size_t i) { s.cvTarget = (bb::CvTarget)i; }));
-        menu->addChild(createBoolPtrMenuItem("Remove DC (like the hardware output)", "", &module->dcBlock));
+        menu->addChild(createBoolPtrMenuItem("Remove DC (as the hardware, by default)", "", &module->dcBlock));
     }
 };
 

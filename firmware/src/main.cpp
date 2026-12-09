@@ -1,0 +1,367 @@
+// Bytebeat module firmware (board v0.1). Build: `make firmware` -> build/firmware/bytebeat.uf2
+//
+// The sound and control logic is the shared engine in dsp/ (the same code as the VCV plugin); this file only
+// connects it to the panel, as src/Bytebeat.cpp does in VCV.
+//
+// Core 0: scans the controls every 1 ms, handles the buttons, drives the LEDs, saves settings to flash.
+// Core 1: the audio loop at 40 kHz: gates, engine.process(), DC removal, MCP4822.
+//
+// Panel gestures where VCV has a context menu (see firmware/README.md):
+//   A/B while LINKED   next SPREAD mode (Offset, Detune, Vars, Neighbour), shown on the ALGO LEDs for 1.5 s
+//   A/B held 1 s, FREE CV target: both channels <-> A only (STATUS flashes green = both, red = A only)
+//   LINK at power-up   DC removal on / off (STATUS flashes green = on, red = off)
+//   FX at power-up     calibration
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+
+#include "bytebeat/engine.h"
+#include "controls.h"
+#include "hardware/gpio.h"
+#include "mcp4822.h"
+#include "pico/multicore.h"
+#include "pico/stdlib.h"
+#include "pins.h"
+#include "settings.h"
+
+namespace bb = bytebeat;
+
+namespace {
+
+constexpr float kSampleRate = 40000.f;
+constexpr unsigned kPeriodUs = 25;              // 1 / 40 kHz
+constexpr int kLightsEvery = 64;                // core 1 publishes the lights every 64 samples (1.6 ms)
+constexpr uint32_t kSaveDelayMs = 3000;         // save once nothing has changed for 3 s
+constexpr uint32_t kHoldMs = 1000;              // A/B long press
+constexpr uint32_t kShortMs = 700;              // A/B: a release before this is a short press
+
+// ---- Shared between the cores ------------------------------------------------------------------------------
+// Core 0 -> core 1: the control values, through a sequence lock (core 1 retries if it caught a write half done).
+std::atomic<uint32_t> g_inSeq{0};
+bb::Inputs g_in;
+
+// Core 0 -> core 1: events, as counters (core 1 acts on each increment).
+std::atomic<uint32_t> g_evFx{0}, g_evLink{0}, g_evEdit{0}, g_evSpread{0}, g_evCvTarget{0};
+std::atomic<bool> g_dcBlock{true};
+
+// Core 1 -> core 0: lights (packed) and a copy of the engine state for saving.
+std::atomic<uint32_t> g_lights{0};
+std::atomic<uint32_t> g_stateSeq{0};
+bb::State g_stateCopy;
+std::atomic<uint32_t> g_late{0};
+
+uint32_t packLights(const bb::Lights &l) {
+    return l.algo | (l.linked << 8) | (l.editA << 9) | (l.editB << 10) | (static_cast<uint32_t>(l.fx) << 11) |
+           (l.pickupPending << 14);
+}
+
+// ---- Core 1: audio -----------------------------------------------------------------------------------------
+bb::Engine g_engine;  // owned by core 1 once it starts
+
+void core1_audio() {
+    bb::Engine &e = g_engine;
+    uint32_t seenFx = g_evFx, seenLink = g_evLink, seenEdit = g_evEdit, seenSpread = g_evSpread,
+             seenCvTarget = g_evCvTarget;
+    const float dcK = std::exp(-2.f * 3.14159265f * 8.f / kSampleRate);  // 8 Hz high-pass, as VCV's DC removal
+    float dcX[2] = {}, dcY[2] = {};
+    int n = 0;
+    absolute_time_t next = get_absolute_time();
+    while (true) {
+        next = delayed_by_us(next, kPeriodUs);
+
+        if ((n % bb::Engine::kControlEvery) == 0) {  // the engine reads its inputs every 32 samples anyway
+            for (;;) {
+                const uint32_t s0 = g_inSeq.load(std::memory_order_acquire);
+                if (s0 & 1) continue;
+                const bool reset = e.in.reset, clock = e.in.clock;
+                std::memcpy(static_cast<void *>(&e.in), &g_in, sizeof g_in);
+                e.in.reset = reset, e.in.clock = clock;
+                std::atomic_thread_fence(std::memory_order_acquire);
+                if (g_inSeq.load(std::memory_order_relaxed) == s0) break;
+            }
+            for (; seenFx != g_evFx; ++seenFx) e.pressFx();
+            for (; seenLink != g_evLink; ++seenLink) e.pressLink();
+            for (; seenEdit != g_evEdit; ++seenEdit) e.pressEdit();
+            for (; seenSpread != g_evSpread; ++seenSpread)
+                e.state.spread = static_cast<bb::Spread>((static_cast<int>(e.state.spread) + 1) % static_cast<int>(bb::Spread::Count));
+            for (; seenCvTarget != g_evCvTarget; ++seenCvTarget)
+                e.state.cvTarget = e.state.cvTarget == bb::CvTarget::Both ? bb::CvTarget::AOnly : bb::CvTarget::Both;
+        }
+
+        e.in.reset = !gpio_get(pins::kGateReset);  // the transistor stages invert
+        e.in.clock = !gpio_get(pins::kGateClock);
+
+        float y[2];
+        e.process(y[0], y[1]);
+        uint16_t code[2];
+        const bool dc = g_dcBlock.load(std::memory_order_relaxed);
+        for (int i = 0; i < 2; ++i) {
+            if (dc) {
+                dcY[i] = y[i] - dcX[i] + dcK * dcY[i];
+                dcX[i] = y[i];
+                y[i] = dcY[i];
+            }
+            // +-1 -> +-5 V. The output stage inverts: OUT = 5.28 - 5 x Vdac, so code = 2112 - 400 x volts.
+            const int c = scale::kDacZeroCode - static_cast<int>(std::lround(2000.f * y[i]));
+            code[i] = static_cast<uint16_t>(c < 0 ? 0 : c > 4095 ? 4095 : c);
+        }
+        mcp4822::write(code[0], code[1]);
+
+        if (++n >= kLightsEvery * bb::Engine::kControlEvery) n = 0;
+        if ((n % kLightsEvery) == 0) {
+            g_lights.store(packLights(e.lights()), std::memory_order_relaxed);
+            g_stateSeq.fetch_add(1, std::memory_order_relaxed);  // odd: writing
+            std::atomic_thread_fence(std::memory_order_release);
+            g_stateCopy = e.state;
+            g_stateSeq.fetch_add(1, std::memory_order_release);  // even: done
+        }
+
+        if (time_reached(next)) g_late.fetch_add(1, std::memory_order_relaxed);
+        else busy_wait_until(next);
+    }
+}
+
+// ---- Core 0 helpers ----------------------------------------------------------------------------------------
+const unsigned kAlgoLeds[4] = {pins::kLedAlgo8, pins::kLedAlgo4, pins::kLedAlgo2, pins::kLedAlgo1};
+const unsigned kFxLeds[3] = {pins::kLedDly, pins::kLedXor, pins::kLedBit};
+
+void showAlgo(int n) {
+    for (int b = 0; b < 4; ++b) gpio_put(kAlgoLeds[b], (n >> (3 - b)) & 1);
+}
+
+void showStatus(bool green, bool red) {
+    gpio_put(pins::kLedGreen, green);
+    gpio_put(pins::kLedRed, red);
+}
+
+void allLeds(bool on) {
+    for (unsigned p : kAlgoLeds) gpio_put(p, on);
+    for (unsigned p : kFxLeds) gpio_put(p, on);
+    showStatus(on, on);
+}
+
+void flashStatus(bool green, bool red, int times) {
+    for (int i = 0; i < times; ++i) {
+        showStatus(green, red);
+        sleep_ms(150);
+        showStatus(false, false);
+        sleep_ms(150);
+    }
+}
+
+bb::State readStateCopy() {
+    bb::State s;
+    for (;;) {
+        const uint32_t s0 = g_stateSeq.load(std::memory_order_acquire);
+        if (s0 & 1) continue;
+        s = g_stateCopy;
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_stateSeq.load(std::memory_order_relaxed) == s0) return s;
+    }
+}
+
+// Saved-state comparison: stored knob values within 1 % count as unchanged (no save for every knob wobble).
+bool sameState(const bb::State &a, const bb::State &b) {
+    if (a.linked != b.linked || a.editB != b.editB || a.spread != b.spread || a.fx != b.fx || a.cvTarget != b.cvTarget)
+        return false;
+    for (int c = 0; c < 2; ++c)
+        for (int k = 0; k < bb::K_CHANNEL_COUNT; ++k)
+            if (std::fabs(a.stored[c][k] - b.stored[c][k]) > 0.01f) return false;
+    return true;
+}
+
+// Scan the controls for `ms` milliseconds (lets the filters settle).
+void settle(const Calibration &cal, int ms) {
+    for (int i = 0; i < ms; ++i) {
+        controls::scan(cal, to_ms_since_boot(get_absolute_time()));
+        sleep_ms(1);
+    }
+}
+
+// Wait for an A/B press (true) or an FX press (false, = skip), blinking `leds` meanwhile.
+bool waitEditOrSkip(const Calibration &cal, const unsigned *leds, int nLeds) {
+    for (uint32_t t = 0;; ++t) {
+        controls::scan(cal, to_ms_since_boot(get_absolute_time()));
+        for (int i = 0; i < nLeds; ++i) gpio_put(leds[i], (t / 250) & 1);
+        if (controls::edit().pressed) return true;
+        if (controls::fx().pressed) return false;
+        sleep_ms(1);
+    }
+}
+
+// Hold FX at power-up. Step 1: nothing patched (every CV input at 0 V), press A/B: stores each CV's zero and
+// PITCH's 0 V point. Step 2: exactly +2.000 V into PITCH, press A/B: stores PITCH's gain. FX skips a step.
+void calibrate(Settings &s) {
+    printf("Calibration. Step 1: unpatch every CV input, then press A/B (FX skips).\n");
+    allLeds(false);
+    Calibration &cal = s.cal;
+    bool changed = false;
+    if (waitEditOrSkip(cal, kAlgoLeds, 4)) {
+        settle(cal, 300);
+        const controls::Values &v = controls::values();
+        bool ok = std::fabs(v.rawPitch - scale::kPitchBias) < 0.25f;
+        for (float r : v.rawCv) ok = ok && std::fabs(r - scale::kCvBias) < 0.25f;
+        if (ok) {
+            for (int c = 0; c < 7; ++c) cal.cvZero[c] = v.rawCv[c];
+            cal.pitchZero = v.rawPitch;
+            changed = true;
+            printf("  zeros stored (PITCH %.4f V)\n", static_cast<double>(cal.pitchZero));
+            flashStatus(true, false, 2);
+        } else {
+            printf("  out of range: is something patched? Not stored.\n");
+            flashStatus(false, true, 4);
+        }
+    }
+    allLeds(false);
+    printf("Step 2: patch exactly +2.000 V into PITCH, then press A/B (FX skips).\n");
+    if (waitEditOrSkip(cal, kFxLeds, 3)) {
+        settle(cal, 300);
+        const float perVolt = (controls::values().rawPitch - cal.pitchZero) / 2.f;
+        if (std::fabs(perVolt + scale::kPitchGain) < 0.05f) {  // nominal -0.33 V/V
+            cal.pitchPerVolt = perVolt;
+            changed = true;
+            printf("  PITCH gain stored: %.5f ADC V per V\n", static_cast<double>(perVolt));
+            flashStatus(true, false, 2);
+        } else {
+            printf("  gain %.4f out of range: not stored\n", static_cast<double>(perVolt));
+            flashStatus(false, true, 4);
+        }
+    }
+    allLeds(false);
+    if (changed) settings::save(s);
+    printf("Calibration done.\n");
+}
+
+}  // namespace
+
+int main() {
+    stdio_init_all();
+
+    for (unsigned p : kAlgoLeds) gpio_init(p), gpio_set_dir(p, GPIO_OUT);
+    for (unsigned p : kFxLeds) gpio_init(p), gpio_set_dir(p, GPIO_OUT);
+    for (unsigned p : {pins::kLedGreen, pins::kLedRed}) gpio_init(p), gpio_set_dir(p, GPIO_OUT);
+    for (unsigned p : {pins::kGateReset, pins::kGateClock}) gpio_init(p), gpio_set_dir(p, GPIO_IN);  // board pull-ups
+    for (unsigned p : {pins::kSpare21, pins::kSpare22}) gpio_init(p), gpio_set_dir(p, GPIO_IN), gpio_pull_up(p);
+
+    mcp4822::init();
+    mcp4822::write(scale::kDacZeroCode, scale::kDacZeroCode);  // 0 V while starting up
+    controls::init();
+
+    Settings s;
+    const bool loaded = settings::load(s);
+
+    // Power-up gestures: read the buttons after the debounce has settled.
+    settle(s.cal, 30);
+    if (controls::fx().down) calibrate(s);
+    if (controls::link().down) {
+        s.dcBlock = !s.dcBlock;
+        settings::save(s);
+        flashStatus(s.dcBlock, !s.dcBlock, 3);
+        while (controls::link().down) settle(s.cal, 10);
+    }
+    printf("Bytebeat v0.1 firmware. Settings %s, DC removal %s.\n", loaded ? "loaded" : "defaults",
+           s.dcBlock ? "on" : "off");
+
+    g_dcBlock = s.dcBlock;
+    g_engine.init(kSampleRate);
+    g_engine.state = s.state;
+    g_stateCopy = s.state;
+    bb::State saved = s.state;
+    multicore_launch_core1(core1_audio);
+
+    int algoIdx = 0;                    // ALGO knob -> equation, with hysteresis
+    uint32_t overlayUntil = 0;          // SPREAD mode overlay on the ALGO LEDs
+    bool holdFired = false;             // A/B long press already acted
+    bb::State lastSeen = s.state;      // settings: the state at the last check
+    uint32_t changedAt = 0, nextSaveCheck = 0, nextPrint = 0;
+
+    while (true) {
+        const uint32_t now = to_ms_since_boot(get_absolute_time());
+        controls::scan(s.cal, now);
+        const controls::Values &v = controls::values();
+
+        // ALGO: stay on an equation until the knob is a quarter step past its edges (no flicker between two).
+        const float pos = v.knob[pins::muxA::kAlgo] * bb::kNumEquations;
+        if (pos < algoIdx - 0.25f || pos > algoIdx + 1.25f)
+            algoIdx = std::min(bb::kNumEquations - 1, std::max(0, static_cast<int>(pos)));
+
+        g_inSeq.fetch_add(1, std::memory_order_acquire);  // odd: writing
+        std::atomic_thread_fence(std::memory_order_release);
+        g_in.knob[bb::K_ALGO] = (algoIdx + 0.5f) / bb::kNumEquations;
+        g_in.knob[bb::K_A] = v.knob[pins::muxA::kA];
+        g_in.knob[bb::K_B] = v.knob[pins::muxA::kB];
+        g_in.knob[bb::K_C] = v.knob[pins::muxA::kC];
+        g_in.knob[bb::K_PITCH] = v.knob[pins::muxA::kPitch];
+        g_in.spread = v.knob[pins::muxA::kSpread];
+        g_in.fxTime = v.knob[pins::muxA::kTime];
+        g_in.fxAmount = v.knob[pins::muxA::kAmount];
+        g_in.cvAlgo = v.cv[pins::muxB::kAlgo];
+        g_in.cvA = v.cv[pins::muxB::kA];
+        g_in.cvB = v.cv[pins::muxB::kB];
+        g_in.cvC = v.cv[pins::muxB::kC];
+        g_in.cvSpread = v.cv[pins::muxB::kSpread];
+        g_in.cvTime = v.cv[pins::muxB::kTime];
+        g_in.cvFx = v.cv[pins::muxB::kAmount];
+        g_in.cvPitch = v.pitchCv;
+        g_inSeq.fetch_add(1, std::memory_order_release);  // even: done
+
+        // Buttons.
+        const uint32_t lights = g_lights.load(std::memory_order_relaxed);
+        const bool linked = lights & (1u << 8);
+        if (controls::fx().pressed) g_evFx.fetch_add(1);
+        if (controls::link().pressed) g_evLink.fetch_add(1);
+        const controls::Button &ab = controls::edit();
+        if (linked) {
+            if (ab.pressed) {
+                g_evSpread.fetch_add(1);
+                overlayUntil = now + 1500;
+            }
+        } else {
+            if (ab.pressed) holdFired = false;
+            if (ab.down && !holdFired && now - ab.downSinceMs >= kHoldMs) {
+                holdFired = true;
+                g_evCvTarget.fetch_add(1);
+                sleep_ms(5);  // let core 1 apply it, then show the new target
+                const bool both = readStateCopy().cvTarget == bb::CvTarget::Both;
+                flashStatus(both, !both, 2);
+            }
+            if (ab.released && !holdFired && now - ab.downSinceMs < kShortMs) g_evEdit.fetch_add(1);
+        }
+
+        // LEDs.
+        if (now < overlayUntil) {
+            const int mode = static_cast<int>(readStateCopy().spread);  // ALGO 8 = Offset .. ALGO 1 = Neighbour
+            for (int b = 0; b < 4; ++b) gpio_put(kAlgoLeds[b], b == mode);
+        } else {
+            showAlgo(lights & 0xFF);
+        }
+        const int fx = (lights >> 11) & 7;
+        for (int i = 0; i < 3; ++i) gpio_put(kFxLeds[i], i == fx);
+        // STATUS: green = editing A, red = editing B, amber = linked; blinks while a knob waits for pickup.
+        const bool blinkOff = (lights & (1u << 14)) && ((now / 125) & 1);
+        showStatus((lights & (1u << 9)) && !blinkOff, (lights & (1u << 10)) && !blinkOff);
+
+        // Save settings a few seconds after the last change (checked every 250 ms).
+        if (now >= nextSaveCheck) {
+            nextSaveCheck = now + 250;
+            const bb::State cur = readStateCopy();
+            if (!sameState(cur, lastSeen)) changedAt = now;  // still changing: wait
+            lastSeen = cur;
+            if (!sameState(cur, saved) && now - changedAt >= kSaveDelayMs) {
+                s.state = cur;
+                settings::save(s);
+                saved = cur;
+            }
+        }
+
+        if (now >= nextPrint) {
+            nextPrint = now + 2000;
+            printf("eq %d  late %lu\n", static_cast<int>(lights & 0xFF), static_cast<unsigned long>(g_late.load()));
+        }
+        sleep_ms(1);
+    }
+}

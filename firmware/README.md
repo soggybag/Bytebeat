@@ -2,10 +2,11 @@
 
 Raspberry Pi Pico 2 (RP2350) firmware for the Bytebeat module, board v0.1. Pins and levels: [hardware/docs/Pin map.md](../hardware/docs/Pin%20map.md); in code, `src/pins.h`.
 
-**Status (2026-12-09):** the hardware test builds; not yet run on hardware. The module firmware (the `dsp/` engine on the Pico) comes next.
+**Status (2026-12-09):** the module firmware and the hardware test both build; neither has run on hardware yet.
 
 | Program | Build | What it's for |
 |---|---|---|
+| `bytebeat` | `make firmware` → `build/firmware/bytebeat.uf2` | The module |
 | `bytebeat_hwtest` | `make firmware-hwtest` → `build/firmware-hwtest/bytebeat_hwtest.uf2` | Board bring-up: every LED, button, gate, knob, CV, PITCH and the DAC |
 
 ## Build
@@ -13,12 +14,41 @@ Raspberry Pi Pico 2 (RP2350) firmware for the Bytebeat module, board v0.1. Pins 
 Uses CVSpeak's toolchain: Homebrew `cmake` and `picotool`, Arm GCC 10.3 or newer, and the Pico SDK 2.3.1. The SDK is found at `sdk/pico-sdk` (gitignored), else at `../CVSpeak/sdk/pico-sdk`, so nothing needs downloading if CVSpeak builds. From the repository root:
 
 ```sh
-make firmware-hwtest
+make firmware          # the module
+make firmware-hwtest   # the bring-up test
 ```
 
 **Flash:** hold BOOTSEL on the Pico, plug in USB, drag the `.uf2` onto the `RP2350` drive. **Serial:** `screen /dev/tty.usbmodem* 115200` (any baud).
 
-The DAC loop runs on core 1 at 40 kHz from SRAM (`copy_to_ram`); core 0 scans the controls and prints.
+Both run from SRAM (`copy_to_ram`). Core 1 runs the audio at 40 kHz; core 0 scans the controls every millisecond, runs the LEDs and buttons, and prints.
+
+## The module (`src/main.cpp`)
+
+The sound and the control logic are the shared engine in `dsp/`, the same code as the VCV plugin, so the module behaves like it. `main.cpp` only connects the engine to the panel, as `src/Bytebeat.cpp` does in VCV.
+
+- **Audio:** 40 kHz, both channels latched together by ~LDAC. The engine's ±1 becomes ±5 V; DC removal (8 Hz high-pass, as VCV's menu option) is on by default.
+- **Knobs:** smoothed, with a 0.3 % dead band so a resting knob doesn't jitter; ALGO has hysteresis so it never flickers between two equations. **CVs** are read every millisecond with light smoothing; PITCH is averaged more for V/oct.
+- **RESET / CLOCK** are read by the audio loop every sample.
+- **LEDs** as VCV: ALGO = equation number in binary, FX LEDs = effect, STATUS green = editing A, red = editing B, amber = linked, blinking while a knob waits for pickup.
+- **Saved in flash** (3 s after the last change): linked / free, which channel is edited, effect, SPREAD mode, CV target, the stored knob values in free mode, DC removal and the calibration. Flash writes don't interrupt the audio (core 1 never touches flash).
+
+### Where VCV has a context menu
+
+| Gesture | Does |
+|---|---|
+| **A/B while linked** | Next SPREAD mode. The ALGO LEDs show it for 1.5 s: ALGO 8 = Offset, 4 = Detune, 2 = Vars, 1 = Neighbour |
+| **Hold A/B 1 s while free** | CV target: both channels ↔ A only. STATUS flashes green = both, red = A only. (A short press still switches A/B) |
+| **LINK held at power-up** | DC removal on / off. STATUS flashes green = on, red = off |
+| **FX held at power-up** | Calibration (below) |
+
+### Calibration (once per module)
+
+Hold **FX** while powering up, then release it.
+
+1. **ALGO LEDs blink:** unpatch every CV input and press **A/B**. Stores each CV input's 0 V point and PITCH's. (Unpatched jacks read 0 V: their TN lugs are grounded.)
+2. **FX LEDs blink:** patch exactly **+2.000 V** into PITCH (a precise source or a calibrated keyboard / quantizer, checked with a DMM) and press **A/B**. Stores PITCH's volts-per-octave gain.
+
+**FX** skips a step. STATUS flashes green twice when a step is stored, red when the reading is implausible (nothing is stored then). The serial port prints each step.
 
 ## Hardware test: what it does
 
