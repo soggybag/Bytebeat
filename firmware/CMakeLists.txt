@@ -1,6 +1,7 @@
 # Bytebeat firmware for the Raspberry Pi Pico 2 (RP2350, Arm cores).
 #   make firmware          (from the repository root): the module, build/firmware/bytebeat.uf2
 #   make firmware-hwtest   the bring-up test, build/firmware-hwtest/bytebeat_hwtest.uf2
+#   make firmware-bench    bare Pico 2 timing + flash check, build/firmware-bench/bytebeat_bench.uf2
 # Pico SDK: sdk/pico-sdk, else CVSpeak's copy (../CVSpeak/sdk/pico-sdk), or pass -DPICO_SDK_PATH.
 # Flash: hold BOOTSEL, plug in, drag the .uf2 onto RP2350.
 
@@ -68,3 +69,26 @@ pico_enable_stdio_usb(bytebeat 1)
 pico_enable_stdio_uart(bytebeat 0)
 pico_set_program_name(bytebeat "Bytebeat")
 pico_add_extra_outputs(bytebeat)
+
+# Bench (bare Pico 2, no board): the module's audio loop under every equation / effect / mode, cycle counts and
+# late samples over USB serial, plus a flash save / reload check. See firmware/README.md.
+add_executable(bytebeat_bench
+    src/bench.cpp
+    src/settings.cpp
+    src/mcp4822.cpp
+    ${DSP_SOURCES}
+)
+target_include_directories(bytebeat_bench PRIVATE src ${DSP}/include)
+target_compile_options(bytebeat_bench PRIVATE -O2 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter)
+target_link_libraries(bytebeat_bench
+    pico_stdlib
+    pico_multicore
+    hardware_flash
+    hardware_spi
+    hardware_sync
+)
+pico_set_binary_type(bytebeat_bench copy_to_ram)
+pico_enable_stdio_usb(bytebeat_bench 1)
+pico_enable_stdio_uart(bytebeat_bench 0)
+pico_set_program_name(bytebeat_bench "Bytebeat bench")
+pico_add_extra_outputs(bytebeat_bench)

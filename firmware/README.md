@@ -8,6 +8,7 @@ Raspberry Pi Pico 2 (RP2350) firmware for the Bytebeat module, board v0.1. Pins 
 |---|---|---|
 | `bytebeat` | `make firmware` → `build/firmware/bytebeat.uf2` | The module |
 | `bytebeat_hwtest` | `make firmware-hwtest` → `build/firmware-hwtest/bytebeat_hwtest.uf2` | Board bring-up: every LED, button, gate, knob, CV, PITCH and the DAC |
+| `bytebeat_bench` | `make firmware-bench` → `build/firmware-bench/bytebeat_bench.uf2` | A bare Pico 2, no board: audio-loop timing under every setting, and a flash save check |
 
 ## Build
 
@@ -16,11 +17,21 @@ Uses CVSpeak's toolchain: Homebrew `cmake` and `picotool`, Arm GCC 10.3 or newer
 ```sh
 make firmware          # the module
 make firmware-hwtest   # the bring-up test
+make firmware-bench    # bare Pico 2 bench
 ```
 
 **Flash:** hold BOOTSEL on the Pico, plug in USB, drag the `.uf2` onto the `RP2350` drive. **Serial:** `screen /dev/tty.usbmodem* 115200` (any baud).
 
 Both run from SRAM (`copy_to_ram`). Core 1 runs the audio at 40 kHz; core 0 scans the controls every millisecond, runs the LEDs and buttons, and prints.
+
+## Bench on a bare Pico 2 (`src/bench.cpp`)
+
+Run this before the board arrives: it needs only a Pico 2 and USB. Flash `bytebeat_bench.uf2`, then open the serial port: nothing runs until a serial monitor connects, so the start is never missed.
+
+- **Timing.** Core 1 runs the module's per-sample work (engine, DC removal, DAC write over SPI, which works with nothing attached) at 40 kHz and counts CPU cycles per sample. Core 0 steps through every equation × effect × mode (Offset, Detune, Vars, Neighbour, free): 240 settings, 100 ms each, so about 25 s a pass. Knobs and CVs go to extreme or random values. Odd passes put PITCH at the top (+5 V on its CV); even passes run a 20 Hz clock and a reset every 0.5 s.
+- **Flash during audio.** Halfway through each pass it writes the settings sector, as the module does after a change, and counts late samples during the write.
+- **Each pass prints** the average load, the five worst settings (peak cycles, % of the 25 µs budget) and the late samples. `PASS` = no late samples and the worst sample under 70 % of the budget.
+- **Flash persistence.** At power-up it prints DC removal (on/off), flips it and saves. Replug: the value must have flipped. It saves default settings, so the module starts from defaults afterwards.
 
 ## The module (`src/main.cpp`)
 
