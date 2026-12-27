@@ -38,3 +38,12 @@ Context menu: SPREAD mode; where CVs go in free mode (both channels or A only); 
 
 - `dsp/src/equations.cpp` ports GlitchStorm's `equations.h` with safe shifts and divides (the AVR returned values where x86/ARM crash). AVR `int` is 16 bits, so a few equations differ slightly from the Nano in some settings.
 - The core runs at the host sample rate with a zero-order hold, as the hardware's DAC (MCP4822) will; the aliasing is part of the sound.
+
+## Credits
+
+- The 16 equations come from [GlitchStorm](https://www.tindie.com/stores/jc2046/) by jc2046, an Arduino bytebeat synth. This project ports them to 32-bit processors.
+- Bytebeat itself was named and popularized in 2011 by Ville-Matias Heikkilä (viznut).
+
+## License
+
+Software and hardware design files: [GPL-3.0-or-later](LICENSE), as in `plugin.json`. The GlitchStorm equations are credited above; no licence was found with the original source.
