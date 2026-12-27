@@ -9,7 +9,8 @@ Published at https://soggybag.github.io/Bytebeat/ by `.github/workflows/web.yml`
 
 - `compiler.js`: the equation language, the interpreter for the preview, and the `.uf2` file
 - `sets.js`: the two built-in sets as text (the test checks them against `dsp/src`)
-- `player.js`: the preview's audio. `app.js`: the page
+- `share.js`: links with an equation or a set packed in after the `#` (nothing is sent to a server)
+- `player.js`: the preview's audio. `app.js`: the page and the library (kept in the browser's local storage)
 
 An equation becomes a short list of operations on 32-bit unsigned numbers (`dsp/include/bytebeat/program.h`), which the
 module interprets. There are no jumps and each file is checked when the module starts, so a bad file is ignored.

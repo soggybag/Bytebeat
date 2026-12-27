@@ -1,20 +1,24 @@
-import { compile, run, makeRegs, makeImage, makeUf2, readUf2, checkSet, LIMITS } from './compiler.js';
+import { compile, run, makeRegs, makeImage, makeUf2, readUf2, checkSet, checkEquation, LIMITS } from './compiler.js';
+import { toHash, fromHash } from './share.js';
 import { ORIGINALS, GLITCHSTORM } from './sets.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const KEY = 'bytebeat-equations';
+const KEY = 'bytebeat-equations', LIBRARY = 'bytebeat-library';
 
 // ---- state, undo and saving ----
 let set, at = 0;
+let shared = null;   // looking at a link: { mine, at }. Nothing is written over the person's own set until they say so
 const past = [], future = [];
 let lastEdit = '', lastTime = 0;
-try { set = checkSet(JSON.parse(localStorage.getItem(KEY))); } catch { set = { ...clone(ORIGINALS), name: 'My equations' }; }
+const readMine = () => { try { return checkSet(JSON.parse(localStorage.getItem(KEY))); } catch { return null; } };
+set = readMine() ?? { ...clone(ORIGINALS), name: 'My equations' };
 
 /** Every edit goes through here. Typing in one field within two seconds is one undo step. */
 function edit(what, change) {
   const now = Date.now();
+  $('toast').hidden = true;   // its Undo is for the edit before
   if (what !== lastEdit || now - lastTime > 2000) { past.push(JSON.stringify({ set, at })); if (past.length > 200) past.shift(); }
   lastEdit = what; lastTime = now;
   future.length = 0;
@@ -22,6 +26,7 @@ function edit(what, change) {
   save();
 }
 function save() {
+  if (shared) return;
   try { localStorage.setItem(KEY, JSON.stringify(set)); } catch { $('saved').textContent = "This browser isn't keeping your work: download the file to save it."; }
 }
 function travel(from, to) {
@@ -34,10 +39,15 @@ function travel(from, to) {
 }
 
 let toastTimer;
-function toast(text) {
+function toast(text, undo) {
   $('toast').textContent = text; $('toast').hidden = false;
+  if (undo) {
+    const b = el('button', { type: 'button', textContent: 'Undo' });
+    b.addEventListener('click', () => { $('toast').hidden = true; undo(); });
+    $('toast').append(b);
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 5000);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 9000 : 5000);
 }
 
 // ---- knobs ----
@@ -138,7 +148,7 @@ function check() {
 
 function list() {
   $('undo').disabled = !past.length; $('redo').disabled = !future.length;
-  [...$('list').children].forEach((li, k) => {
+  if (set.eqs.length === 16) [...$('list').children].forEach((li, k) => {
     const [n, title, state] = li.firstChild.children, e = set.eqs[k], bad = !!tryCompile(e.src).error;
     n.textContent = k;
     title.textContent = e.name || 'No name';
@@ -173,7 +183,7 @@ const rangeInputs = ['A', 'B', 'C'].map((name, k) => {
 function show() {
   const e = set.eqs[at];
   $('setName').value = set.name;
-  $('nameLabel').textContent = `Name of equation ${at}`;
+  $('nameLabel').textContent = set.eqs.length === 1 ? 'Name' : `Name of equation ${at}`;
   $('name').value = e.name;
   if ($('src').value !== e.src) $('src').value = e.src;
   rangeInputs.forEach(([lo, hi], k) => { lo.value = e.lo[k]; hi.value = e.hi[k]; });
@@ -190,13 +200,13 @@ $('restart').addEventListener('click', () => { playT = 0; sendProgram(true); dra
 $('src').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); togglePlay(); } });
 
 for (const s of [ORIGINALS, GLITCHSTORM])
-  $('library').append(el('optgroup', { label: s.name }, ...s.eqs.map((e, k) => el('option', { value: `${s === ORIGINALS ? 'o' : 'g'}${k}`, textContent: e.name }))));
-$('library').addEventListener('change', () => {
-  const v = $('library').value;
-  $('library').value = '';
+  $('replace').append(el('optgroup', { label: s.name }, ...s.eqs.map((e, k) => el('option', { value: `${s === ORIGINALS ? 'o' : 'g'}${k}`, textContent: e.name }))));
+$('replace').addEventListener('change', () => {
+  const v = $('replace').value;
+  $('replace').value = '';
   if (!v) return;
   lastEdit = '';
-  edit('library', () => { set.eqs[at] = clone((v[0] === 'o' ? ORIGINALS : GLITCHSTORM).eqs[+v.slice(1)]); });
+  edit('replace', () => { set.eqs[at] = clone((v[0] === 'o' ? ORIGINALS : GLITCHSTORM).eqs[+v.slice(1)]); });
   show();
 });
 $('startFrom').addEventListener('change', () => {
@@ -235,6 +245,132 @@ $('file').addEventListener('change', () => { const [f] = $('file').files; $('fil
 addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', (e) => { const [f] = e.dataTransfer.files; if (f) { e.preventDefault(); openFile(f); } });
 
+// ---- library: { sets: [set], eqs: [equation] }, newest first, one of each name ----
+function readLibrary() {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(LIBRARY)); } catch { /* none, or not readable */ }
+  const good = (list, fn) => (Array.isArray(list) ? list : []).flatMap((x) => { try { return [fn(x)]; } catch { return []; } });
+  return { sets: good(raw?.sets, checkSet), eqs: good(raw?.eqs, checkEquation) };
+}
+/** Reads the library afresh, since another tab may have changed it, and writes it back. False if that failed. */
+function changeLibrary(change, message) {
+  const lib = readLibrary(), before = clone(lib);
+  change(lib);
+  try { localStorage.setItem(LIBRARY, JSON.stringify(lib)); } catch {
+    toast("This browser couldn't save it: its storage is full or turned off. Download the set instead.");
+    return false;
+  }
+  showLibrary();
+  toast(message, () => { try { localStorage.setItem(LIBRARY, JSON.stringify(before)); } catch { toast("Couldn't undo that."); } showLibrary(); });
+  return true;
+}
+function keep(kind, item) {
+  const x = clone(item);
+  x.name = x.name.trim() || (kind === 'sets' ? 'My equations' : 'No name');
+  const had = readLibrary()[kind].some((y) => y.name === x.name);
+  return changeLibrary((lib) => { lib[kind] = [x, ...lib[kind].filter((y) => y.name !== x.name)]; },
+    had ? `Saved, in place of the last ${x.name}.` : `Saved ${x.name} to your library.`);
+}
+function showLibrary() {
+  const lib = readLibrary();
+  $('libraryEmpty').hidden = !!(lib.sets.length + lib.eqs.length);
+  for (const [box, kind, verb] of [['savedSets', 'sets', 'Open'], ['savedEqs', 'eqs', 'Use']]) {
+    $(box).hidden = !lib[kind].length;
+    $(box).querySelector('ul').replaceChildren(...lib[kind].map((x) => {
+      const button = (text, fn) => {
+        const b = el('button', { type: 'button', textContent: text });
+        b.setAttribute('aria-label', `${text}: ${x.name}`);
+        b.addEventListener('click', fn);
+        return b;
+      };
+      return el('li', {}, el('span', { textContent: x.name }),
+        button(verb, () => {
+          lastEdit = '';
+          edit('library', () => { if (kind === 'sets') set = clone(x); else set.eqs[at] = clone(x); });
+          if (kind === 'sets') at = 0;
+          show();
+          toast(kind === 'sets' ? `Opened ${x.name}.` : `${x.name} is now equation ${at}.`, () => travel(past, future));
+        }),
+        button('Copy link', () => copyLink(x)),
+        button('Delete', () => changeLibrary((l) => { l[kind] = l[kind].filter((y) => y.name !== x.name); }, `Deleted ${x.name}.`)));
+    }));
+  }
+}
+$('saveSet').addEventListener('click', () => keep('sets', set));
+$('saveEq').addEventListener('click', () => keep('eqs', set.eqs[at]));
+
+// ---- share links ----
+async function copyLink(x) {
+  const bad = (x.eqs ?? [x]).find((e) => tryCompile(e.src).error);
+  if (bad) { toast(`${bad.name || 'An equation'} has a mistake. Fix it first, then share.`); return; }
+  const link = toHash(x).then((h) => location.origin + location.pathname + h);
+  try {
+    // The promise goes in as it is: Safari only allows copying straight from the click.
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((s) => new Blob([s], { type: 'text/plain' })) })]);
+    toast(`Copied a link to ${x.name || 'this equation'}.${x.eqs ? " It's long: if an app cuts it off, send the downloaded file instead." : ''}`);
+  } catch { prompt('Copy this link:', await link); }
+}
+$('linkSet').addEventListener('click', () => copyLink(set));
+$('linkEq').addEventListener('click', () => copyLink(set.eqs[at]));
+
+function fresh() { past.length = future.length = 0; lastEdit = ''; good = undefined; }
+async function openLink() {
+  let x;
+  try { x = await fromHash(location.hash); } catch (e) { toast(e.message); return; }
+  if (!x) return;
+  shared ??= { mine: set, at };
+  fresh();
+  $('toast').hidden = true;
+  document.body.classList.add('viewing');
+  const one = !x.eqs, name = x.name || 'No name';
+  set = one ? { name: '', eqs: [x] } : x;
+  at = 0;
+  document.body.classList.toggle('one', one);
+  $('shared').hidden = false;
+  $('sharedTitle').textContent = `Shared ${one ? 'equation' : 'set'}: ${name}`;
+  $('sharedText').textContent = 'Press Play to hear it. Your own set is safe. Changes you make here are lost unless you save them.';
+  $('slotField').hidden = !one;
+  $('sharedUse').textContent = one ? 'Put in my set' : 'Replace my set';
+  const mine = readMine() ?? shared.mine;
+  $('slot').replaceChildren(...mine.eqs.map((e, k) => el('option', { value: k, textContent: `${k} ${e.name}` })));
+  show();
+  scrollTo(0, 0);
+}
+function leave() {
+  set = readMine() ?? shared.mine;
+  at = shared.at;
+  shared = null;
+  fresh();
+  history.replaceState(null, '', location.pathname + location.search);
+  document.body.classList.remove('one', 'viewing');
+  $('shared').hidden = true;
+  show();
+}
+$('sharedLeave').addEventListener('click', leave);
+$('sharedSave').addEventListener('click', () => (set.eqs.length === 1 ? keep('eqs', set.eqs[0]) : keep('sets', set)));
+$('sharedUse').addEventListener('click', () => {
+  const x = clone(set), slot = +$('slot').value, one = x.eqs.length === 1;
+  leave();
+  if (one) at = slot;
+  edit('shared', () => { if (one) set.eqs[at] = x.eqs[0]; else set = x; });
+  if (!one) at = 0;
+  show();
+  toast(one ? `${x.eqs[0].name || 'It'} is now equation ${slot}.` : `${set.name} is now your set.`, () => travel(past, future));
+});
+addEventListener('hashchange', openLink);
+
+// Links open in new tabs, so two tabs are common: follow what the other one saves.
+addEventListener('storage', (e) => {
+  if (e.key === LIBRARY || e.key === null) showLibrary();
+  if (e.key !== KEY || shared) return;
+  const other = readMine();
+  if (!other) return;
+  past.push(JSON.stringify({ set, at }));
+  future.length = 0; lastEdit = '';
+  set = other;
+  show();
+});
+
 for (const [code, text] of [
   ['t', 'Time. It counts up by one, and PITCH sets how fast.'],
   ['a  b  c', 'The three knobs, as whole numbers in the ranges above.'],
@@ -255,3 +391,5 @@ for (const [code, text] of [
 ]) $('help').append(el('dt', { textContent: code }), el('dd', { textContent: text }));
 
 show();
+showLibrary();
+openLink();

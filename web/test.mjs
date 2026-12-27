@@ -1,8 +1,10 @@
 // `make web-test`: the page's compiler, interpreter and file against the C++ core (tools/run_set.cpp).
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.mjs';
-import { ORIGINALS, GLITCHSTORM } from './sets.mjs';
+import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
+import { ORIGINALS, GLITCHSTORM } from './sets.js';
+import { toHash, fromHash } from './share.js';
+import { deflateSync } from 'node:zlib';
 
 let bad = 0;
 const check = (ok, what) => { if (!ok) { ++bad; console.log('FAIL', what); } };
@@ -105,6 +107,20 @@ refused((d) => { d[32 + 25] = 63; }, 'empty result');
 refused((d) => { d[32 + 16] = 200; }, 'range upside down');
 refused((d) => { d[32 + 4 * 668 + 604] = 60; }, 'list longer than its bytes');
 refused((d, v) => v.setUint32(12, 1 << 30, true), 'huge source', false);
+
+// Share links.
+const one = { ...ORIGINALS.eqs[3], name: 'Bäss 🎵' }, h1 = await toHash(one), h2 = await toHash(checkSet(ORIGINALS));
+check(JSON.stringify(await fromHash(h1)) === JSON.stringify(checkSet({ eqs: Array(16).fill(one) }).eqs[0]), 'equation link round trip');
+check(JSON.stringify(await fromHash(h2)) === JSON.stringify(checkSet(ORIGINALS)), 'set link round trip');
+check(await fromHash('#help') === null && await fromHash('') === null, 'other hashes are ignored');
+const packed = (x) => deflateSync(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
+for (const [what, h] of [['cut short', h2.slice(0, -40)], ['empty', '#e='], ['not base64', '#e=%%%'], ['wrong shape', `#e=${packed([1, 2])}`], ['not a set', `#s=${packed(['x', [1]])}`],
+  ['does not compile', `#e=${packed(['x', 't +', 0, 0, 0, 9, 9, 9])}`], ['huge', `#e=${packed('[' + ' '.repeat(5e7) + ']')}`]]) {
+  let ok = false;
+  try { await fromHash(h); } catch (e) { ok = /damaged/.test(e.message); }
+  check(ok, `link accepted: ${what}`);
+}
+console.log(`share links: ${h1.length} characters for one equation, ${h2.length} for a set`);
 
 if (bad) { console.log(`${bad} failure(s)`); process.exit(1); }
 console.log('web tests passed');

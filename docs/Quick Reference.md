@@ -64,6 +64,8 @@ Write equations, or change these, on the [equation editor page](https://soggybag
 2. Drag the file onto the RP2350 drive that appears.
 3. Unplug USB, then hold **A/B** while turning the rack on until STATUS flashes purple. You only need this the first time.
 
+**Save this set** and **Save equation** keep your work in the page's library, in that browser only. **Copy link** makes a link that lets anyone hear, change and save your equation or set.
+
 A new file replaces the last one. The built-in sets, calibration and firmware stay as they are.
 
 ## SPREAD modes (linked: press A/B)

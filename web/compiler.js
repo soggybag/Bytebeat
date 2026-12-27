@@ -342,12 +342,10 @@ export function readUf2(uf2) {
 /** Equations from a file or the browser's storage: anything of the wrong shape is put right or refused. */
 export function checkSet(s) {
   if (!s || !Array.isArray(s.eqs) || s.eqs.length !== 16) throw new Error('This file has no set of 16 equations.');
+  return { name: String(s.name ?? 'My equations').slice(0, 40), eqs: s.eqs.map(checkEquation) };
+}
+export function checkEquation(e) {
   const byte = (x) => Math.max(0, Math.min(255, Math.round(Number(x) || 0)));
-  return {
-    name: String(s.name ?? 'My equations').slice(0, 40),
-    eqs: s.eqs.map((e) => {
-      const lo = [0, 1, 2].map((k) => byte(e?.lo?.[k])), hi = [0, 1, 2].map((k) => byte(e?.hi?.[k]));
-      return { name: String(e?.name ?? '').slice(0, LIMITS.name), src: String(e?.src ?? 't').slice(0, LIMITS.source), lo, hi: hi.map((h, k) => Math.max(h, lo[k])) };
-    }),
-  };
+  const lo = [0, 1, 2].map((k) => byte(e?.lo?.[k])), hi = [0, 1, 2].map((k) => byte(e?.hi?.[k]));
+  return { name: String(e?.name ?? '').slice(0, LIMITS.name), src: String(e?.src ?? 't').slice(0, LIMITS.source), lo, hi: hi.map((h, k) => Math.max(h, lo[k])) };
 }

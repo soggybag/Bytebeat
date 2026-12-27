@@ -83,7 +83,7 @@ $(DESKTOP)/run_set: tools/run_set.cpp $(DSP_SRC) $(DSP_HDR)
 # The page's compiler and preview against the module's code.
 web-test: $(DESKTOP)/run_set
 	@mkdir -p build/web-test
-	@for f in compiler sets; do cp web/$$f.js build/web-test/$$f.mjs; done; cp web/test.mjs build/web-test/
+	@cp web/*.js web/test.mjs build/web-test/; echo '{"type":"module"}' > build/web-test/package.json
 	node build/web-test/test.mjs
 
 test: $(DESKTOP)/tests

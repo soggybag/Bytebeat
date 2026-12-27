@@ -24,6 +24,17 @@
 </section>
 
 <div class="work">
+  <section id="shared" aria-label="Shared equations" hidden>
+    <h2 id="sharedTitle"></h2>
+    <p id="sharedText"></p>
+    <div class="row wrap">
+      <button id="sharedSave" class="primary">Save to my library</button>
+      <label id="slotField" class="slot">In place of <select id="slot"></select></label>
+      <button id="sharedUse"></button>
+      <button id="sharedLeave">Back to my set</button>
+    </div>
+  </section>
+
   <div class="top">
     <label class="field grow">Set name <input id="setName" maxlength="40" autocomplete="off" spellcheck="false"></label>
     <button id="undo" disabled>Undo</button>
@@ -39,13 +50,18 @@
     <section class="editor" aria-label="Selected equation">
       <div class="row">
         <label class="field grow"><span id="nameLabel">Name</span> <input id="name" maxlength="15" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Replace with
-          <select id="library"><option value="">Choose one</option></select>
+        <label id="replaceField" class="field">Replace with
+          <select id="replace"><option value="">Choose one</option></select>
         </label>
       </div>
       <label class="field" for="src">Equation</label>
       <textarea id="src" rows="9" maxlength="2000" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="message"></textarea>
       <p id="message" role="status"></p>
+
+      <div class="row wrap">
+        <button id="saveEq">Save equation</button>
+        <button id="linkEq">Copy link to equation</button>
+      </div>
 
       <h3>Knob ranges</h3>
       <p class="small">What each knob gives at its left and right ends (0 to 255).</p>
@@ -56,7 +72,19 @@
     </section>
   </div>
 
-  <section class="load">
+  <section id="library" class="part">
+    <h2>My library</h2>
+    <p class="small">Saved in this browser only. Clearing the browser's data clears it too, so download the sets you care about.</p>
+    <div class="row wrap">
+      <button id="saveSet">Save this set</button>
+      <button id="linkSet">Copy link to set</button>
+    </div>
+    <p id="libraryEmpty">Nothing saved yet. Saved sets and equations are listed here, ready to use again.</p>
+    <div id="savedSets"><h3>Sets</h3><ul></ul></div>
+    <div id="savedEqs"><h3>Equations</h3><ul></ul></div>
+  </section>
+
+  <section class="part load">
     <h2>Load it into the module</h2>
     <div class="row wrap">
       <button id="download" class="primary">Download equations</button>
@@ -75,7 +103,7 @@
   <footer class="small">Most GlitchStorm equations come from the formula collection gathered by viznut in 2011, by way of Glitch Storm by Spherical Sound Society. <a href="https://github.com/soggybag/Bytebeat#credits">Full credits</a></footer>
 </div>
 </main>
-<p id="toast" role="status" hidden></p>
+<div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
