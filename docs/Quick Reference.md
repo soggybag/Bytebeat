@@ -1,6 +1,6 @@
 # Bytebeat: quick reference
 
-A 12 HP, two-channel bytebeat module synth: 16 one-line equations generate raw 8-bit sound. Two channels run linked or free. Five FX: delay, cross-mod, bitcrush, filter and low pass gate, one at a time or several together. And CV control over everything.
+A 12 HP, two-channel bytebeat module synth: two sets of 16 equations generate raw 8-bit sound. Two channels run linked or free. Five FX: delay, cross-mod, bitcrush, filter and low pass gate, one at a time or several together. And CV control over everything.
 
 ## Bytebeat
 
@@ -30,6 +30,31 @@ These controls apply to both channels when linked or only to the selected channe
 | **A/B**          | Free mode: which channel the knobs edit. Linked mode: See Spread                                                                                                                      |
 | **STATUS** light | Blue = editing A, red = editing B, purple = linked. **Blinks** until each knob passes the channel's stored value (pickup), so switching doesn't cause controls to "jump".             |
 | **FX**           | Tap: next effect. Hold: keep the effect on. The DLY / XOR / BIT lights show which (see Effects) |
+
+## Equation sets
+
+There are two sets of 16. Hold **A/B** while powering up to switch: STATUS flashes blue for GlitchStorm, red for Originals. In VCV it's in the right-click menu.
+
+**GlitchStorm:** the classic set, noisy and unpredictable. **Originals:** made for this module, more rhythmic and in tune:
+
+| ALGO | Name | Sound | A | B | C |
+|---|---|---|---|---|---|
+| 0 | **Plucks** | Arpeggio of plucked notes | Step length | Stride | Notes in the loop |
+| 1 | **Bit count** | Melody that repeats inside itself | Step length | Interval | How fast the tone moves |
+| 2 | **Gray** | Melody that changes a little at a time | Step length | Range of notes | Lowest note |
+| 3 | **Drums** | Kick, hats and bass | Beat length | Hat pattern | Bass line |
+| 4 | **Chords** | Three voices fading in and out | Chord (8) | Speed | Speed of the third voice |
+| 5 | **Ratchet** | Steps that stutter 1, 2, 4 or 8 times | Step length | Pattern | Pitch |
+| 6 | **Swarm** | Detuned, breathing drone | Pitch | Breathing speed | Detune |
+| 7 | **Sync** | Tearing hard-sync sweep | Pitch | Sweep speed | Depth |
+| 8 | **Talker** | A buzz that seems to speak | Pitch | Syllable length | Pattern |
+| 9 | **Euclid** | Notes spread evenly around a loop | Step length | Hits | Steps |
+| 10 | **Whistlers** | Endless rising and falling whistles | Speed | Speed of the tone | Tone |
+| 11 | **Bell** | Metallic FM | Pitch | Metal | Ring time |
+| 12 | **Surf** | Waves of noise and tone | Noise pitch | Wave length | Tone |
+| 13 | **Canon** | A melody against a slower copy | Step length | Melody | How much slower |
+| 14 | **Arcade** | Laser zaps | Fall | Step length | Height |
+| 15 | **Song** | Drums, bass and lead together | Lead | Bass line | Tempo (left = faster) |
 
 ## SPREAD modes (linked: press A/B)
 
@@ -100,6 +125,7 @@ Pitch tracks roughly V/Oct but due to the nature of bytebeat algorithms pitches 
 |---|---|
 | **Hold A/B 1 s** (free mode) | CVs go to both channels ↔ A only. STATUS flashes purple = both, red = A only |
 | **Hold LINK at power-up** | DC removal on / off. STATUS flashes green = on, red = off |
+| **Hold A/B at power-up** | Equation set: GlitchStorm ↔ Originals. STATUS flashes blue = GlitchStorm, red = Originals |
 | **Hold FX at power-up** | Calibration. ALGO lights blink: unpatch every CV and press A/B. FX lights blink: patch exactly +2.000 V into PITCH and press A/B (FX skips a step) |
 
 Settings are saved 3 s after the last change and come back at power-up.

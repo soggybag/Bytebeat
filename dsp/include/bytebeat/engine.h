@@ -39,6 +39,7 @@ struct State {
     uint8_t fxHeld = 0;                       // bit n = effect n stays on when another one is selected
     float fxStored[kNumFx][2] = {{0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}};  // TIME, AMOUNT
     CvTarget cvTarget = CvTarget::Both;
+    bool originals = false;                   // equation set: GlitchStorm's or our own
     float stored[2][K_CHANNEL_COUNT] = {{0.f, 0.5f, 0.5f, 0.5f, 0.5f}, {0.f, 0.5f, 0.5f, 0.5f, 0.5f}};
 };
 

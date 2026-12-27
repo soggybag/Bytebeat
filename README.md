@@ -32,7 +32,7 @@ make panel      # res/Bytebeat.svg + src/panel_layout.hpp from tools/make_panel.
 | **CLOCK** | Sets the delay time from the clock period |
 | **OUT A / OUT B** | ±5 V. DC removed (menu option); the hardware output is DC-coupled, so its firmware does the same |
 
-Context menu: SPREAD mode; where CVs go in free mode (both channels or A only); DC removal.
+Context menu: equation set (GlitchStorm or our own 16 originals); effects kept on; SPREAD mode; where CVs go in free mode (both channels or A only); DC removal.
 
 ## Notes
 
@@ -41,9 +41,24 @@ Context menu: SPREAD mode; where CVs go in free mode (both channels or A only); 
 
 ## Credits
 
-- The 16 equations come from [GlitchStorm](https://www.tindie.com/stores/jc2046/) by jc2046, an Arduino bytebeat synth. This project ports them to 32-bit processors.
-- Bytebeat itself was named and popularized in 2011 by Ville-Matias Heikkilä (viznut).
+- **Bytebeat** was named and popularized in 2011 by Ville-Matias Heikkilä (viznut). His [analysis](http://viznut.fi/texts-en/bytebeat_deep_analysis.html) explains how the formulas work.
+- **The GlitchStorm set** comes from [GlitchStorm](https://github.com/spherical-sound-society/glitch-storm) by jc2046 (Spherical Sound Society), an Arduino bytebeat synth, ported here to 32-bit processors. Most of its equations are playable versions of formulas in viznut's 2011 [collection](https://web.archive.org/web/2012/http://pelulamu.net/countercomplex/music_formula_collection.txt). Matched by comparing the two:
+
+  | ALGO | From |
+  |---|---|
+  | 0 | jounim |
+  | 2, 3, 4, 13 | bear @ celephais |
+  | 5 | viznut, after jaffa ("moon scanner") |
+  | 6 | droid |
+  | 7 | viznut |
+  | 8 | xpansive ("Lost in Space") |
+  | 10 | harism |
+  | 11 | stephth |
+  | 14, 15 | skurk + raer |
+
+  1, 9 and 12 have no clear match there.
+- **The Originals set** (`dsp/src/originals.cpp`) was written for this module.
 
 ## License
 
-Software and hardware design files: [GPL-3.0-or-later](LICENSE), as in `plugin.json`. The GlitchStorm equations are credited above; no licence was found with the original source.
+Software and hardware design files: [GPL-3.0-or-later](LICENSE), as in `plugin.json`. The GlitchStorm equations are credited above; no licence was found with the original source or the 2011 collection.

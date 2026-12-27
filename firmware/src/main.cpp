@@ -10,6 +10,7 @@
 //   A/B while LINKED   next SPREAD mode (Offset, Detune, Vars, Neighbour), shown on the ALGO LEDs for 1.5 s
 //   A/B held 1 s, FREE CV target: both channels <-> A only (STATUS flashes green = both, red = A only)
 //   LINK at power-up   DC removal on / off (STATUS flashes green = on, red = off)
+//   A/B at power-up    equation set: GlitchStorm <-> our own (STATUS flashes green = GlitchStorm, red = our own)
 //   FX at power-up     calibration
 // FX itself (tap = next effect, hold = keep it on) is handled in the engine, blinking lights included.
 
@@ -267,8 +268,15 @@ int main() {
         flashStatus(s.dcBlock, !s.dcBlock, 3);
         while (controls::link().down) settle(s.cal, 10);
     }
-    printf("Bytebeat v0.1 firmware. Settings %s, DC removal %s.\n", loaded ? "loaded" : "defaults",
-           s.dcBlock ? "on" : "off");
+    if (controls::edit().down) {
+        s.state.originals = !s.state.originals;
+        settings::save(s);
+        flashStatus(!s.state.originals, s.state.originals, 3);
+        while (controls::edit().down) settle(s.cal, 10);
+        settle(s.cal, 2);  // use up the release, so it isn't a tap
+    }
+    printf("Bytebeat v0.1 firmware. Settings %s, DC removal %s, %s equations.\n", loaded ? "loaded" : "defaults",
+           s.dcBlock ? "on" : "off", s.state.originals ? "original" : "GlitchStorm");
 
     g_dcBlock = s.dcBlock;
     g_engine.init(kSampleRate);

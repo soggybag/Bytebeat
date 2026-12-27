@@ -106,7 +106,7 @@ uint8_t eq15(uint32_t t, uint32_t a, uint32_t b, uint32_t c) {
 
 }  // namespace
 
-const Equation kEquations[] = {
+const Equation kEquations[kNumEquations] = {
     {eq0, 0, 8, 0, 12, 3, 10},   {eq1, 0, 10, 0, 14, 0, 14},  {eq2, 0, 12, 4, 20, 5, 12},
     {eq3, 6, 30, 0, 16, 0, 10},  {eq4, 0, 12, 0, 16, 0, 10},  {eq5, 0, 24, 0, 22, 0, 16},
     {eq6, 3, 10, 0, 28, 3, 10},  {eq7, 0, 10, 10, 22, 0, 8},  {eq8, 0, 12, 0, 20, 0, 20},
@@ -114,6 +114,5 @@ const Equation kEquations[] = {
     {eq12, 0, 18, 0, 28, 3, 10}, {eq13, 0, 18, 0, 28, 3, 10}, {eq14, 0, 8, 0, 12, 3, 10},
     {eq15, 0, 8, 0, 12, 3, 10},
 };
-const int kNumEquations = sizeof(kEquations) / sizeof(kEquations[0]);
 
 }  // namespace bytebeat

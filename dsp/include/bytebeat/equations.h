@@ -1,5 +1,6 @@
 #pragma once
-// Bytebeat equation library: GlitchStorm's 16 equations (Mitchell Hudson, rev. June 2024), ported to 32-bit.
+// Bytebeat equation library, two sets of 16: GlitchStorm's (Mitchell Hudson, rev. June 2024), ported to 32-bit,
+// and our own (originals.cpp).
 // Each equation maps a time counter t and three small integers a, b, c to an 8-bit sample.
 #include <cstdint>
 
@@ -12,7 +13,8 @@ struct Equation {
     uint8_t aMin, aMax, bMin, bMax, cMin, cMax;  // knob ranges, as GlitchStorm's map()
 };
 
-extern const Equation kEquations[];
-extern const int kNumEquations;
+constexpr int kNumEquations = 16;
+extern const Equation kEquations[kNumEquations];   // GlitchStorm
+extern const Equation kOriginals[kNumEquations];
 
 }  // namespace bytebeat

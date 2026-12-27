@@ -21,8 +21,8 @@ static int failures = 0;
 // The point is that nothing traps (x % 0, x / 0) under -fsanitize=undefined (`make test-ubsan`).
 static void testEquationsSafe() {
     unsigned long sum = 0;
-    for (int e = 0; e < kNumEquations; e++) {
-        const Equation& q = kEquations[e];
+    for (int e = 0; e < 2 * kNumEquations; e++) {
+        const Equation& q = e < kNumEquations ? kEquations[e] : kOriginals[e - kNumEquations];
         const uint32_t av[] = {q.aMin, (uint32_t)(q.aMin + q.aMax) / 2, q.aMax};
         const uint32_t bv[] = {q.bMin, (uint32_t)(q.bMin + q.bMax) / 2, q.bMax};
         const uint32_t cv[] = {q.cMin, (uint32_t)(q.cMin + q.cMax) / 2, q.cMax};
@@ -50,7 +50,44 @@ static void testEquationsMove() {
     }
 }
 
-static void run(Engine& e, int n, float* lastA = nullptr, float* lastB = nullptr) {
+static void run(Engine& e, int n, float* lastA = nullptr, float* lastB = nullptr);
+
+// Our own set promises more: at 8 kHz every setting sounds, and each knob changes something.
+static void testOriginals() {
+    auto energy = [](const Equation& q, uint32_t a, uint32_t b, uint32_t c) {
+        double sum = 0, sq = 0;
+        for (uint32_t t = 0; t < 65536; t++) {
+            const double x = q.fn(t, a, b, c);
+            sum += x, sq += x * x;
+        }
+        return sq / 65536 - (sum / 65536) * (sum / 65536);
+    };
+    for (int e = 0; e < kNumEquations; e++) {
+        const Equation& q = kOriginals[e];
+        for (uint32_t a = q.aMin; a <= q.aMax; a += 3)
+            for (uint32_t b = q.bMin; b <= q.bMax; b += 1 + (q.bMax - q.bMin) / 8u)
+                for (uint32_t c = q.cMin; c <= q.cMax; c += 3)
+                    if (energy(q, a, b, c) < 16.0) {
+                        std::printf("original %d nearly silent at %u %u %u\n", e, a, b, c);
+                        failures++;
+                    }
+        const uint32_t m[3] = {(q.aMin + q.aMax) / 2u, (q.bMin + q.bMax) / 2u, (q.cMin + q.cMax) / 2u};
+        int diff[3] = {};
+        for (uint32_t t = 0; t < 65536; t++) {
+            const uint8_t s = q.fn(t, m[0], m[1], m[2]);
+            diff[0] += s != q.fn(t, m[0] + 1, m[1], m[2]);
+            diff[1] += s != q.fn(t, m[0], m[1] + 1, m[2]);
+            diff[2] += s != q.fn(t, m[0], m[1], m[2] + 1);
+        }
+        for (int d : diff) CHECK(d > 1000);
+    }
+    Engine e;
+    e.init(48000);
+    e.state.originals = true;
+    run(e, 4800);
+}
+
+static void run(Engine& e, int n, float* lastA, float* lastB) {
     float a = 0, b = 0;
     for (int i = 0; i < n; i++) {
         e.process(a, b);
@@ -322,6 +359,7 @@ static void testFxChain() {
 int main() {
     testEquationsSafe();
     testEquationsMove();
+    testOriginals();
     testLinkedOffset();
     testDetuneDrifts();
     testNeighbour();

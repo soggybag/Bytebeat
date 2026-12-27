@@ -146,6 +146,7 @@ void publish(int scn, int pass) {
     st.fxHeld = fx < bb::kNumFx ? 0 : (1u << bb::kNumFx) - 2;
     for (int f = 1; f < bb::kNumFx; ++f) st.fxStored[f][0] = pick(), st.fxStored[f][1] = 1.f;
     st.editB = false;
+    st.originals = (pass >> 1) & 1;                            // passes 1, 4, 5: GlitchStorm; 2, 3, 6, 7: our own
     for (int c = 0; c < 2; ++c) {                               // free mode: each channel its own settings
         st.stored[c][bb::K_ALGO] = c ? ((eq + 7) % 16 + 0.5f) / 16.f : in.knob[bb::K_ALGO];
         for (int k = bb::K_A; k < bb::K_CHANNEL_COUNT; ++k) st.stored[c][k] = c ? pick() : in.knob[k];

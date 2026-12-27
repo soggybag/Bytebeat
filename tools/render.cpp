@@ -1,5 +1,6 @@
 // Renders stereo WAVs for listening outside VCV: `make render`.
 //   build/render/eqNN.wav   each equation, 4 s at mid settings, PITCH 8 kHz, SPREAD offset 0.3
+//   build/render/originals/NN name.wav   our own equations: 5 s each at mid, low and high knob settings, mono
 //   build/render/fx.wav     equation 0 through each effect, 4 s each: delay, cross-mod, bitcrush, filter, gate
 #include <cstdint>
 #include <cstdio>
@@ -51,6 +52,30 @@ int main() {
         }
         char name[64];
         std::snprintf(name, sizeof name, "build/render/eq%02d.wav", q);
+        writeWavStereo(name, lr, sr);
+    }
+    mkdir("build/render/originals", 0755);
+    const char* names[] = {"plucks", "bit count", "gray", "drums", "chords", "ratchet", "swarm", "sync", "talker",
+                           "euclid", "whistlers", "bell", "surf", "canon", "arcade", "song"};
+    for (int q = 0; q < bytebeat::kNumEquations; q++) {
+        std::vector<float> lr;
+        DcBlock dl;
+        for (float k : {0.5f, 0.25f, 0.8f}) {
+            bytebeat::Engine o;
+            o.init(sr);
+            o.state.originals = true;
+            o.in.knob[bytebeat::K_ALGO] = (q + 0.5f) / bytebeat::kNumEquations;
+            o.in.knob[bytebeat::K_PITCH] = 5.f / 7.f;
+            for (int i : {bytebeat::K_A, bytebeat::K_B, bytebeat::K_C}) o.in.knob[i] = k;
+            for (int i = 0; i < 5 * sr; i++) {
+                float a, b;
+                o.process(a, b);
+                a = dl(a);
+                lr.push_back(a), lr.push_back(a);
+            }
+        }
+        char name[64];
+        std::snprintf(name, sizeof name, "build/render/originals/%02d %s.wav", q, names[q]);
         writeWavStereo(name, lr, sr);
     }
     bytebeat::Engine e;

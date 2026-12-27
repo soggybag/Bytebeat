@@ -135,6 +135,7 @@ struct Bytebeat : Module {
             for (int k = 0; k < 2; k++) json_array_append_new(fxStored, json_real(s.fxStored[f][k]));
         json_object_set_new(root, "fxStored", fxStored);
         json_object_set_new(root, "cvTarget", json_integer((int)s.cvTarget));
+        json_object_set_new(root, "originals", json_boolean(s.originals));
         json_object_set_new(root, "dcBlock", json_boolean(dcBlock));
         json_t* stored = json_array();
         for (int c = 0; c < 2; c++)
@@ -160,6 +161,7 @@ struct Bytebeat : Module {
                 for (int k = 0; k < 2; k++)
                     if (json_t* v = json_array_get(a, f * 2 + k)) s.fxStored[f][k] = clamp((float)json_number_value(v), 0.f, 1.f);
         if (json_t* j = json_object_get(root, "cvTarget")) s.cvTarget = (bb::CvTarget)(json_integer_value(j) ? 1 : 0);
+        if (json_t* j = json_object_get(root, "originals")) s.originals = json_boolean_value(j);
         if (json_t* j = json_object_get(root, "dcBlock")) dcBlock = json_boolean_value(j);
         if (json_t* a = json_object_get(root, "stored"))
             for (int c = 0; c < 2; c++)
@@ -224,6 +226,9 @@ struct BytebeatWidget : ModuleWidget {
         if (!module) return;
         bb::State& s = module->engine.state;
         menu->addChild(new MenuSeparator);
+        menu->addChild(createIndexSubmenuItem(
+            "Equations", {"GlitchStorm", "Originals"}, [&s]() { return (size_t)s.originals; },
+            [&s](size_t i) { s.originals = i == 1; }));
         menu->addChild(createSubmenuItem("Effects kept on", "", [&s](Menu* sub) {
             const char* names[bb::kNumFx] = {"", "BIT: bitcrush", "XOR: cross-mod", "BIT + XOR: filter", "DLY: delay", "DLY + BIT: low pass gate"};
             for (int f = 1; f < bb::kNumFx; f++)

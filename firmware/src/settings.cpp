@@ -12,7 +12,7 @@ namespace settings {
 namespace {
 
 constexpr uint32_t kMagic = 0x42594245;  // "BYBE"
-constexpr uint32_t kVersion = 2;         // bump when Settings changes layout
+constexpr uint32_t kVersion = 3;         // bump when Settings changes layout
 constexpr uint32_t kOffset = PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE;
 
 struct Record {
@@ -21,6 +21,8 @@ struct Record {
     uint32_t sum;
 };
 static_assert(sizeof(Record) <= FLASH_PAGE_SIZE * 4, "settings record too big");
+
+static_assert(sizeof(bytebeat::State) == 100 && offsetof(bytebeat::State, originals) == 57);
 
 template <typename R>
 uint32_t checksum(const R &r) {
@@ -75,11 +77,12 @@ Settings defaults() {
 bool load(Settings &s) {
     Record r;
     std::memcpy(static_cast<void *>(&r), reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof r);
-    if (r.magic != kMagic || r.version != kVersion || r.size != sizeof(Settings) || r.sum != checksum(r)) {
+    if (r.magic != kMagic || (r.version != kVersion && r.version != 2) || r.size != sizeof(Settings) || r.sum != checksum(r)) {
         if (loadV1(s)) return true;  // written in the new format at the next save
         s = defaults();
         return false;
     }
+    if (r.version == 2) reinterpret_cast<uint8_t *>(&r.s.state)[offsetof(bytebeat::State, originals)] = 0;  // was padding
     s = r.s;
     return true;
 }

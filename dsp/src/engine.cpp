@@ -59,7 +59,7 @@ void Engine::resolve(int c, const float knob[K_CHANNEL_COUNT], float cvScale) {
     const int n = kNumEquations;
     int eq = (int)std::floor(knob[K_ALGO] * n * 0.9999f + in.cvAlgo * cvScale * (n / 10.f));
     ch.eq = std::min(n - 1, std::max(0, eq));
-    const Equation& e = kEquations[ch.eq];
+    const Equation& e = (state.originals ? kOriginals : kEquations)[ch.eq];
     auto map = [](float v, uint8_t lo, uint8_t hi) { return (uint32_t)(lo + std::lround(v * (hi - lo))); };
     ch.a = map(clamp01(knob[K_A] + in.cvA * cvScale / 10.f), e.aMin, e.aMax);
     ch.b = map(clamp01(knob[K_B] + in.cvB * cvScale / 10.f), e.bMin, e.bMax);
@@ -245,7 +245,8 @@ void Engine::process(float& outA, float& outB) {
     } else {
         advance(ch_[1]);
     }
-    for (auto& c : ch_) c.sample = kEquations[c.eq].fn(c.t, c.a, c.b, c.c);
+    const Equation* set = state.originals ? kOriginals : kEquations;
+    for (auto& c : ch_) c.sample = set[c.eq].fn(c.t, c.a, c.b, c.c);
 
     // The chain, always in this order: cross-mod, bitcrush, filter, gate, delay (last, so echoes ring on after
     // the gate closes).
