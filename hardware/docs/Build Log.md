@@ -83,3 +83,9 @@ Next: section 4, the Pico with `bytebeat_hwtest.uf2`.
 - At the page's limit of 1300 cycles, both channels with all effects on would average about 107 %: too much. About 1170 is the most that stays under 100 %, so the limit is now **1150**.
 - GlitchStorm's rows had scrolled away and weren't read.
 - The new module firmware was then loaded and works on the module.
+
+### 2026-12-27: calibration
+
+- Calibration run on the module (hold FX at power-up): it works.
+- **PITCH tracking:** a sound tuned a little flat of C3; with +1 V into PITCH it moved up to the same amount flat of C4, so 1 V is one octave. Close enough. Only that one octave was checked, and no cents were recorded.
+- Hard to tune to a standard pitch: most bytebeat sounds aren't steady, in-tune notes, so a tuner struggles to read them. The PITCH knob sets the starting pitch freely, so being flat of C at 0 V is not a calibration error.
