@@ -51,7 +51,9 @@ void Engine::init(float sampleRate) {
     dcK_ = 1.f - std::exp(-2.f * kPi * 8.f / fs_);
     slew_ = 1.f - std::exp(-1.f / (0.06f * fs_));           // ~60 ms: turning TIME warps the pitch like tape
     lpK_ = 1.f - std::exp(-2.f * 3.14159265f * 3500.f / fs_);   // darkens each repeat
-    countdown_ = 0;
+    slot_ = 0;
+    primed_ = false;
+    fxOn_ = -1;
 }
 
 void Engine::resolve(int c, const float knob[K_CHANNEL_COUNT], float cvScale) {
@@ -84,10 +86,29 @@ void Engine::pickup(const float raw[K_CHANNEL_COUNT]) {
     }
 }
 
-void Engine::updateControls() {
+// The control work, spread over the 32 samples: exp2, pow and tan for everything at once took longer than one sample
+// lasts on the module. Slot 0 is left free, because the firmware copies its inputs there.
+void Engine::controlStep(int slot) {
+    switch (slot) {
+        case 2: updateA(); break;
+        case 7: updateB(); break;
+        case 12: fxButton(in.fxButton), updateFx(); break;
+        case 17: updateDelay(); break;
+        case 22: updateFilter(); break;
+        case 27: updateGate(); break;
+        default: break;
+    }
+}
+
+void Engine::updateA() {
+    if (!state.linked) pickup(in.knob);
+    resolve(0, state.linked ? in.knob : state.stored[0], 1.f);
+    for (int k = 0; k < K_CHANNEL_COUNT; k++) lastRaw_[k] = in.knob[k];
+}
+
+void Engine::updateB() {
     const float* raw = in.knob;
     if (state.linked) {
-        resolve(0, raw, 1.f);
         const float s = clamp01(in.spread + in.cvSpread / 10.f);
         switch (state.spread) {
             case Spread::Offset:
@@ -107,7 +128,6 @@ void Engine::updateControls() {
                 break;
             }
             case Spread::Neighbour: {
-                resolve(1, raw, 1.f);
                 const int eq = (ch_[0].eq + (int)std::lround(s * (kNumEquations - 1))) % kNumEquations;
                 float k[K_CHANNEL_COUNT];
                 for (int i = 0; i < K_CHANNEL_COUNT; i++) k[i] = raw[i];
@@ -121,14 +141,8 @@ void Engine::updateControls() {
             default: break;
         }
     } else {
-        pickup(raw);
-        resolve(0, state.stored[0], 1.f);
         resolve(1, state.stored[1], state.cvTarget == CvTarget::Both ? 1.f : 0.f);
     }
-    for (int k = 0; k < K_CHANNEL_COUNT; k++) lastRaw_[k] = raw[k];
-
-    fxButton(in.fxButton);
-    updateFx();
 }
 
 // Tap (acts on release) = next effect, hold = keep on / release.
@@ -167,7 +181,17 @@ void Engine::updateFx() {
         fxTime_[f] = clamp01(state.fxStored[f][0] + (cv ? in.cvTime * 0.1f : 0.f));
         fxAmount_[f] = clamp01(state.fxStored[f][1] + (cv ? in.cvFx * amountPerVolt : 0.f));
     }
+    // An effect that has just come on (or gone off) can't wait for its slot: it would start on old settings, or
+    // on what the delay held last time.
+    int on = 0;
+    for (int f = 1; f < kNumFx; f++) on |= fxActive((Fx)f) << f;
+    if (on != fxOn_) {
+        fxOn_ = on;
+        updateDelay(), updateFilter(), updateGate();
+    }
+}
 
+void Engine::updateDelay() {
     const float delayTime = fxTime_[(int)Fx::Delay];
     if (clockPeriod_ > 0) {
         const int i = std::min(kNumDivisions - 1, (int)(delayTime * kNumDivisions));
@@ -179,7 +203,9 @@ void Engine::updateFx() {
     if (delayOn && !delayWasOn_)
         for (auto& d : delay_) d.filled = 0, d.lp = 0.f;
     delayWasOn_ = delayOn;
+}
 
+void Engine::updateFilter() {
     if (fxActive(Fx::Filter)) {   // TIME = cutoff, 30 Hz .. 16 kHz; AMOUNT = resonance
         const float amt = fxAmount_[(int)Fx::Filter];
         cutoff_ += (fxTime_[(int)Fx::Filter] - cutoff_) * std::min(1.f, kControlEvery / (0.004f * fs_));   // ~4 ms
@@ -188,6 +214,9 @@ void Engine::updateFx() {
         fltK_ = 1.4f - 1.32f * amt;             // Q 0.7 .. 12
         fltA_ = 1.f / (1.f + fltG_ * (fltG_ + fltK_));
     }
+}
+
+void Engine::updateGate() {
     if (fxActive(Fx::Gate)) {     // TIME = decay, 20 ms .. 4 s (fully down: a plain VCA); AMOUNT = how far open
         const float time = fxTime_[(int)Fx::Gate];
         gateVca_ = time < kVcaBelow;
@@ -230,10 +259,13 @@ void Engine::process(float& outA, float& outB) {
     lastClock_ = in.clock;
     if (++samplesSinceClock_ > (uint32_t)(4.f * fs_)) clockPeriod_ = 0, samplesSinceClock_ = (uint32_t)(4.f * fs_);
 
-    if (--countdown_ <= 0) {
-        countdown_ = kControlEvery;
-        updateControls();
+    if (primed_) {
+        controlStep(slot_);
+    } else {
+        for (int s = 0; s < kControlEvery; s++) controlStep(s);
+        primed_ = true;
     }
+    if (++slot_ >= kControlEvery) slot_ = 0;
 
     auto advance = [this](Channel& c) {
         c.frac += c.rate / fs_;

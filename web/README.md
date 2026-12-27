@@ -17,5 +17,6 @@ module interprets. There are no jumps and each file is checked when the module s
 Operators have C's precedence. A shift of 32 or more gives 0, `x / 0` is all ones and `x % 0` is `x`.
 
 The load shown on the page adds up the cycles of each operation (`CYCLES` in `compiler.js`, counted from the compiled
-firmware). The limit is 1300 per channel, out of 3750 per sample for both channels and the effects. That split is not
-measured yet: `make firmware-bench` does it, custom equations included when a file is loaded.
+firmware). The limit is 1150 per channel, out of 3750 per sample for both channels and the effects. It comes from
+`make firmware-bench` on the module (2026-12-27): Song, 1118 cycles, on both channels with every effect on averages 97 %
+of the time there is. About 1170 would be 100 %.

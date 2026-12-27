@@ -24,14 +24,16 @@ make firmware-bench    # bare Pico 2 bench
 
 Both run from SRAM (`copy_to_ram`). Core 1 runs the audio at 40 kHz; core 0 scans the controls every millisecond, runs the LEDs and buttons, and prints.
 
-## Bench on a bare Pico 2 (`src/bench.cpp`)
+## Bench (`src/bench.cpp`)
 
-Run this before the board arrives: it needs only a Pico 2 and USB. Flash `bytebeat_bench.uf2`, then open the serial port: nothing runs until a serial monitor connects, so the start is never missed.
+It needs only a Pico 2 and USB, and also runs on the Pico in the module (rack power on, OUT A and OUT B unpatched: the noise is loud and random). Flash `bytebeat_bench.uf2`, then open the serial port: nothing runs until a serial monitor connects, so the start is never missed. Flash `bytebeat.uf2` again afterwards. The settings, calibration and custom equations stay as they were.
 
-- **Timing.** Core 1 runs the module's per-sample work (engine, DC removal, DAC write over SPI, which works with nothing attached) at 40 kHz and counts CPU cycles per sample. Core 0 steps through every equation × effect × mode (Offset, Detune, Vars, Neighbour, free): 240 settings, 100 ms each, so about 25 s a pass. Knobs and CVs go to extreme or random values. Odd passes put PITCH at the top (+5 V on its CV); even passes run a 20 Hz clock and a reset every 0.5 s.
+- **Timing.** Core 1 runs the module's per-sample work (engine, DC removal, DAC write over SPI, which works with nothing attached) at 40 kHz and counts CPU cycles per sample. Core 0 steps through every equation × effect (each alone, then all together) × mode (Offset, Detune, Vars, Neighbour, free): 560 settings, 25 ms each, about 15 s a pass. Knobs and CVs go to extreme or random values. Odd passes put PITCH at the top (+5 V on its CV); even passes run a 20 Hz clock and a reset every 0.5 s. The first 64 samples after each change of setting aren't counted.
+- **Passes:** two each for GlitchStorm, Originals and, if a file is loaded, the custom set: about a minute and a half in all.
 - **Flash during audio.** Halfway through each pass it writes the settings sector, as the module does after a change, and counts late samples during the write.
 - **Each pass prints** the average load, the five worst settings (peak cycles, % of the 25 µs budget) and the late samples. `PASS` = no late samples and the worst sample under 70 % of the budget.
-- **Flash persistence.** At power-up it prints DC removal (on/off), flips it and saves. Replug: the value must have flipped. It saves default settings, so the module starts from defaults afterwards.
+- **The summary** at the end gives, for each set and effect, the worst sample, the highest average of any one setting, and the late samples. An average over 100 % can't keep up; a peak over 100 % is a late sample. Any key prints it again.
+- **Flash check.** At power-up it saves the settings with DC removal flipped, reads them back, then saves the originals again.
 
 ## The module (`src/main.cpp`)
 

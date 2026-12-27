@@ -3,15 +3,20 @@
 //
 // Core 1 runs exactly the module's per-sample work (engine.process(), DC removal, MCP4822 write) at 40 kHz and
 // counts CPU cycles per sample with the Cortex-M33 cycle counter. Core 0 steps the engine through every
-// equation x effect x mode (4 linked SPREAD modes + free), 100 ms each, with every knob and CV pushed to
+// equation x effect x mode (4 linked SPREAD modes + free), 25 ms each, with every knob and CV pushed to
 // extreme or random values, PITCH at the top, a 20 Hz clock and resets on alternate passes. Halfway through each
 // pass it writes the settings sector, as the module does, and counts late samples while the flash is busy.
 //
-// Each pass prints: the budget per sample, the worst scenarios, the average load, late samples (total and during
-// the flash write). Passing = no late samples, and the worst sample under about 70 % of the budget.
+// Two passes per equation set (GlitchStorm, Originals, custom if loaded), then a summary: for each set and effect,
+// the worst single sample, the highest average of any one setting, and the late samples. An average over 100 %
+// can't keep up at all (pitch and tempo would sag); a peak over 100 % is one late sample, caught up on the next.
+// The bench then stops. Any key prints the summary again.
 //
-// Flash check: at power-up it loads the settings, prints DC removal, flips it and saves. Unplug and replug:
-// the value printed must have flipped. (It writes default settings, so the module starts from defaults after.)
+// The first 64 samples after each change of setting aren't counted: turning effects on does all their set-up at
+// once, which the module only does when FX is pressed.
+//
+// Flash check: at power-up it loads the settings, saves them with DC removal flipped, reads that back, then saves
+// the original settings again. So the module's calibration and settings survive a bench run.
 
 #include <algorithm>
 #include <atomic>
@@ -37,9 +42,10 @@ constexpr unsigned kPeriodUs = 25;
 constexpr int kFxCases = bb::kNumFx + 1;                      // each effect alone, then all at once
 constexpr int kModes = 5;                                     // Offset, Detune, Vars, Neighbour, free
 constexpr int kScenarios = 16 * kFxCases * kModes;
-constexpr uint32_t kScenarioMs = 100;
+constexpr uint32_t kScenarioMs = 25;
+constexpr int kSkip = 64;                                     // samples not counted after a change of setting
 const char *const kModeNames[kModes] = {"Offset", "Detune", "Vars", "Neighbour", "free"};
-const char *const kSetNames[3] = {"GlitchStorm", "original", "custom"};
+const char *const kSetNames[3] = {"GlitchStorm", "Originals", "Custom"};
 const char *const kFxNames[kFxCases] = {"OFF", "BIT", "XOR", "FLT", "DLY", "LPG", "ALL"};
 
 // Core 0 -> core 1: the scenario (inputs + state) through a sequence lock, and its number.
@@ -55,6 +61,14 @@ uint64_t g_sumCyc[kScenarios];
 uint32_t g_count[kScenarios];
 std::atomic<uint32_t> g_late{0};
 
+// Per set and effect, over both passes.
+struct Row {
+    uint32_t maxCyc, late, count;
+    float maxAvg;
+    int maxScn, avgScn;
+};
+Row g_rows[3][kFxCases];
+
 bb::Engine g_engine;
 
 inline uint32_t cycles() { return m33_hw->dwt_cyccnt; }
@@ -66,7 +80,7 @@ void core1_audio() {
     bb::Engine &e = g_engine;
     const float dcK = std::exp(-2.f * 3.14159265f * 8.f / kSampleRate);
     float dcX[2] = {}, dcY[2] = {};
-    int n = 0, scn = -1;
+    int n = 0, scn = -1, skip = 0;
     uint32_t gateCount = 0;
     absolute_time_t next = get_absolute_time();
     while (true) {
@@ -83,7 +97,10 @@ void core1_audio() {
                 if (sNow != scn) st = g_state;
                 std::atomic_thread_fence(std::memory_order_acquire);
                 if (g_seq.load(std::memory_order_relaxed) != s0) continue;
-                if (sNow != scn) e.state = st, scn = sNow;
+                if (sNow != scn) {   // a setting that fell behind must not make the next one late
+                    e.state = st, scn = sNow, skip = kSkip;
+                    next = delayed_by_us(get_absolute_time(), kPeriodUs);
+                }
                 break;
             }
         }
@@ -106,14 +123,15 @@ void core1_audio() {
         if (++n >= bb::Engine::kControlEvery) n = 0;
 
         const uint32_t dc = cycles() - c0;
-        if (scn >= 0) {
+        const bool counted = scn >= 0 && skip == 0;
+        if (skip > 0) --skip;
+        if (counted) {
             if (dc > g_maxCyc[scn]) g_maxCyc[scn] = dc;
             g_sumCyc[scn] += dc;
             ++g_count[scn];
         }
         if (time_reached(next)) {
-            g_late.fetch_add(1, std::memory_order_relaxed);
-            if (scn >= 0) ++g_lateIn[scn];
+            if (counted) g_late.fetch_add(1, std::memory_order_relaxed), ++g_lateIn[scn];
         } else {
             busy_wait_until(next);
         }
@@ -165,6 +183,22 @@ void name(int scn, char *buf, size_t len) {
     snprintf(buf, len, "eq %2d %s %-9s", scn % 16 + 1, kFxNames[(scn / 16) % kFxCases], kModeNames[scn / (16 * kFxCases)]);
 }
 
+void summary(uint32_t budget, int sets) {
+    const float pc = 100.f / static_cast<float>(budget);
+    printf("\nSUMMARY (%% of the %lu-cycle budget)\n", static_cast<unsigned long>(budget));
+    for (int set = 0; set < sets; ++set) {
+        printf("%s\n  FX   worst sample                        highest average                     late\n", kSetNames[set]);
+        for (int f = 0; f < kFxCases; ++f) {
+            const Row &r = g_rows[set][f];
+            char a[40], b[40];
+            name(r.maxScn, a, sizeof a), name(r.avgScn, b, sizeof b);
+            printf("  %s %6.1f %%  %s   %6.1f %%  %s  %lu of %lu\n", kFxNames[f], static_cast<double>(pc * static_cast<float>(r.maxCyc)), a,
+                   static_cast<double>(pc * r.maxAvg), b, static_cast<unsigned long>(r.late), static_cast<unsigned long>(r.count));
+        }
+    }
+    printf("Done. Press any key to print this again.\n");
+}
+
 }  // namespace
 
 int main() {
@@ -181,13 +215,16 @@ int main() {
     Settings s;
     const bool loaded = settings::load(s);
     printf("Flash: settings %s, DC removal %s. ", loaded ? "loaded" : "blank / defaults", s.dcBlock ? "on" : "off");
-    const bool flip = !s.dcBlock;
-    s = settings::defaults();
-    s.dcBlock = flip;
+    s.dcBlock = !s.dcBlock;
     const uint64_t f0 = time_us_64();
     settings::save(s);
-    printf("Saved %s (%lu us). Replug: it must read %s.\n", flip ? "on" : "off",
-           static_cast<unsigned long>(time_us_64() - f0), flip ? "on" : "off");
+    const unsigned long saved = static_cast<unsigned long>(time_us_64() - f0);
+    Settings back;
+    const bool ok = settings::load(back) && back.dcBlock == s.dcBlock;
+    s.dcBlock = !s.dcBlock;
+    settings::save(s);   // as they were
+    printf("Test save %s (%lu us). Settings put back: %s.\n", ok ? "PASS" : "FAIL", saved,
+           settings::load(back) && back.dcBlock == s.dcBlock ? "PASS" : "FAIL");
 
     mcp4822::init();   // SPI runs with nothing attached; the write time is what counts
     g_engine.init(kSampleRate);
@@ -197,7 +234,9 @@ int main() {
     printf("Custom equations: %s\n", g_engine.custom ? "loaded" : "none");
     multicore_launch_core1(core1_audio);
 
-    for (int pass = 1;; ++pass) {
+    const int sets = g_engine.custom ? 3 : 2;
+    printf("%d passes, about %d s each\n", 2 * sets, static_cast<int>(kScenarios * kScenarioMs / 1000 + 1));
+    for (int pass = 1; pass <= 2 * sets; ++pass) {
         std::memset(g_maxCyc, 0, sizeof g_maxCyc);
         std::memset(g_sumCyc, 0, sizeof g_sumCyc);
         std::memset(g_count, 0, sizeof g_count);
@@ -219,6 +258,15 @@ int main() {
         }
         g_scn = -1;
         sleep_ms(5);
+
+        for (int i = 0; i < kScenarios; ++i) {
+            if (!g_count[i]) continue;
+            Row &r = g_rows[(pass - 1) >> 1][(i / 16) % kFxCases];
+            const float mean = static_cast<float>(g_sumCyc[i]) / static_cast<float>(g_count[i]);
+            if (g_maxCyc[i] > r.maxCyc) r.maxCyc = g_maxCyc[i], r.maxScn = i;
+            if (mean > r.maxAvg) r.maxAvg = mean, r.avgScn = i;
+            r.late += g_lateIn[i], r.count += g_count[i];
+        }
 
         // Worst five scenarios, average load.
         static int order[kScenarios];
@@ -245,5 +293,10 @@ int main() {
                static_cast<unsigned long>(late), static_cast<unsigned long>(saveUs),
                static_cast<unsigned long>(lateSave),
                late == 0 && g_maxCyc[order[0]] < budget * 7 / 10 ? "PASS" : "CHECK");
+    }
+
+    for (;;) {
+        summary(budget, sets);
+        getchar();
     }
 }

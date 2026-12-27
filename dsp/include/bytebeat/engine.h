@@ -3,7 +3,8 @@
 // Shared by the VCV Rack module (src/) and the Pico 2 firmware (later). No Rack or Pico headers here.
 //
 // Call order per audio sample: set `in` (knobs 0..1, CVs in volts, gate levels), call events when buttons are
-// pressed, then process(). Control changes are applied every kControlEvery samples.
+// pressed, then process(). Control changes are applied every kControlEvery samples, a part at a time (see
+// controlStep), so no single sample carries all of that work.
 #include <cstdint>
 #include <vector>
 
@@ -100,15 +101,22 @@ private:
         uint32_t filled = 0;                  // samples written since the delay came on (older ones are stale)
     };
 
-    void updateControls();
+    void controlStep(int slot);
+    void updateA();
+    void updateB();
     void resolve(int ch, const float knob[K_CHANNEL_COUNT], float cvScale);
     void pickup(const float raw[K_CHANNEL_COUNT]);
     void updateFx();
+    void updateDelay();
+    void updateFilter();
+    void updateGate();
     void fxButton(bool down);
     float delayProcess(Delay& d, float x, float target, float amount);
 
     float fs_ = 48000.f;
-    int countdown_ = 0;
+    int slot_ = 0;                            // 0 .. kControlEvery - 1: which part of the control work is next
+    bool primed_ = false;                     // the first sample after init() does all of it
+    int fxOn_ = -1;                           // effects active at the last update, as bits
     Channel ch_[2];
     Runner runner_[2];
     Delay delay_[2];

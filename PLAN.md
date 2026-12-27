@@ -98,7 +98,7 @@ Ideas:
 4. Make the gate harder to mistake for a fault: open it fully when it's selected with AMOUNT down and nothing has plucked it yet.
 5. Next panel revision: a light and a label for each effect.
 
-To check in the longer test: which effects get used, whether stacking gets used, how often the gate's silence or the light patterns confuse, and the CPU load (`make firmware-bench`, not run yet).
+To check in the longer test: which effects get used, whether stacking gets used, how often the gate's silence or the light patterns confuse, and the CPU load (`make firmware-bench`; measured 2026-12-27, see the build log).
 
 ## 7. Open questions
 

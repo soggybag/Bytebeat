@@ -1,7 +1,7 @@
 // The equation language: text -> the small programs that dsp/include/bytebeat/program.h describes, the same
 // interpreter in JavaScript (for the preview), and the .uf2 file. No DOM here: node runs this too (web/test.mjs).
 
-export const LIMITS = { regs: 64, consts: 32, ops: 112, table: 64, vars: 4, cycles: 1300, name: 15, source: 2000 };
+export const LIMITS = { regs: 64, consts: 32, ops: 112, table: 64, vars: 4, cycles: 1150, name: 15, source: 2000 };
 const FLASH = 0x10100000, HEADER = 32, PROGRAM = 668, MAX_BYTES = 128 * 1024;
 
 const OPS = ['move', '+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', 'select', 'table',

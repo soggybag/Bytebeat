@@ -298,6 +298,42 @@ static void testFxDry() {
     }
 }
 
+// The control work is spread over 32 samples: every change still arrives on both channels within them.
+static void testControlTiming() {
+    Engine e;
+    e.init(48000);
+    e.state.fx = Fx::Delay;
+    e.in.knob[K_PITCH] = 0.2f;
+    run(e, 1);                        // the first sample has everything in place
+    CHECK(std::fabs(e.rate(0) - std::exp2(8.f + 1.4f)) < 1.f && e.rate(0) == e.rate(1));
+    run(e, 1000);
+    e.in.knob[K_PITCH] = 0.8f, e.in.knob[K_ALGO] = 1.f;
+    run(e, Engine::kControlEvery);
+    CHECK(std::fabs(e.rate(0) - std::exp2(8.f + 5.6f)) < 1.f && e.rate(0) == e.rate(1));
+    CHECK(e.algo(0) == kNumEquations - 1 && e.algo(1) == kNumEquations - 1);
+
+    // A delay that comes back on with the button starts silent: nothing left over from last time, not even briefly.
+    Engine d, dry;
+    d.init(48000), dry.init(48000);
+    d.in.fxTime = dry.in.fxTime = 0.f, d.in.fxAmount = dry.in.fxAmount = 1.f;
+    dry.state.fx = Fx::Off;
+    d.state.fx = Fx::Delay;
+    run(d, 9600), run(dry, 9600);
+    d.state.fx = Fx::Filter;
+    run(d, 9600), run(dry, 9600);
+    d.in.fxButton = true;
+    run(d, 480), run(dry, 480);
+    d.in.fxButton = false;
+    bool silent = true;
+    for (int i = 0; i < 400; i++) {   // under the shortest delay, 480 samples: only half of the dry sound
+        const bool was = d.fxActive(Fx::Delay);
+        float a, b, c, x;
+        d.process(a, b), dry.process(c, x);
+        if (was || d.fxActive(Fx::Delay)) silent = silent && std::fabs(a - 0.5f * c) < 1e-5f;
+    }
+    CHECK(silent && d.state.fx == Fx::Delay);
+}
+
 static void testFilterAndGate() {
     Engine e;
     e.init(48000);
@@ -371,6 +407,7 @@ int main() {
     testFxButton();
     testFxPickup();
     testFxDry();
+    testControlTiming();
     testFilterAndGate();
     testFxChain();
     if (failures) {
