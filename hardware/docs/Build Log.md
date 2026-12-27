@@ -5,7 +5,7 @@
 ### 2026-12-18: assembly and first power (no Pico)
 
 - PCBs and panel arrived 2026-12-18. Hand-fit parts soldered with the panel fitted.
-- **STATUS LED:** no 3 mm common-cathode red/green LED on hand. Fitted a **5 mm** common-cathode bicolor and **drilled the panel hole out to 5 mm**. v0.2: a 5 mm hole if this part stays (or order 3 mm common-cathode parts).
+- **STATUS LED:** no 3 mm common-cathode red/green LED on hand. Fitted a **5 mm** common-cathode bicolor and **drilled the panel hole out to 5 mm**. Unit 1 only: 3 mm parts are ordered, and later boards keep the 3 mm hole (decided 2026-12-26).
 - Pico 2 footprint checked against the official pinout before fitting the sockets: all 40 pins correct, not mirrored.
 
 **Section 2, resistance (power off):**

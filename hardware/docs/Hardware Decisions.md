@@ -44,3 +44,11 @@ The VCV panel (2026-12-01) put the 4 ALGO LEDs 3 mm apart and used lit buttons. 
 
 - MCP4822-E/SN = **LCSC C16040** (2026-12-09, from the user; SOIC-8, JLC Extended part, so one extended-part fee). In U2's LCSC field and `_tools/jlc_rotations.json` (as the standard SOIC-8 package, same as C192421); the CPL gives it the same correction as the other SOICs. Still glance at U2's pin 1 in JLC's preview.
 - STATUS LED part: confirm common cathode, middle lead.
+
+## Before ordering the next board (v0.2)
+
+- [ ] **Confirm the schematic edits of 2026-12-18** (commit `c8cef6d`). D_LED8 (STATUS), its ground symbol, the LED_GREEN label and a few wires were moved by hand and the file was saved in KiCad 10; nobody remembers doing it. On 2026-12-26 the parts and connections matched the ordered v0.1 (`hw-v0.1`) exactly. Look at the area around D_LED8, snap it back to the grid (5 off-grid ERC warnings), then run ERC.
+- [ ] **Update PCB from Schematic** should report no unexpected changes, then run DRC.
+- [ ] Don't rerun `scripts/build_sch.py` without carrying hand edits into it: it overwrites the schematic.
+- [x] **STATUS LED stays 3 mm** (2026-12-26): keep the 3 mm footprint and panel hole. 3 mm parts are ordered; the 5 mm one in unit 1 was only what was on hand.
+- [ ] **Check the 3 mm LEDs when they arrive:** red/green, common cathode, cathode on the middle lead. Test one before soldering.
