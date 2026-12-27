@@ -1,0 +1,20 @@
+# Equation editor page
+
+Write and change the module's equations, hear them, and download a `.uf2` for the module or VCV Rack.
+Published at https://soggybag.github.io/Bytebeat/ by `.github/workflows/web.yml`
+(needs Settings > Pages > Source: GitHub Actions, once).
+
+    make web-serve     # http://127.0.0.1:8124
+    make web-test      # compiler, preview and file against the C++ core
+
+- `compiler.js`: the equation language, the interpreter for the preview, and the `.uf2` file
+- `sets.js`: the two built-in sets as text (the test checks them against `dsp/src`)
+- `player.js`: the preview's audio. `app.js`: the page
+
+An equation becomes a short list of operations on 32-bit unsigned numbers (`dsp/include/bytebeat/program.h`), which the
+module interprets. There are no jumps and each file is checked when the module starts, so a bad file is ignored.
+Operators have C's precedence. A shift of 32 or more gives 0, `x / 0` is all ones and `x % 0` is `x`.
+
+The load shown on the page adds up the cycles of each operation (`CYCLES` in `compiler.js`, counted from the compiled
+firmware). The limit is 1300 per channel, out of 3750 per sample for both channels and the effects. That split is not
+measured yet: `make firmware-bench` does it, custom equations included when a file is loaded.

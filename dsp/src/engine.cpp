@@ -59,7 +59,10 @@ void Engine::resolve(int c, const float knob[K_CHANNEL_COUNT], float cvScale) {
     const int n = kNumEquations;
     int eq = (int)std::floor(knob[K_ALGO] * n * 0.9999f + in.cvAlgo * cvScale * (n / 10.f));
     ch.eq = std::min(n - 1, std::max(0, eq));
-    const Equation& e = (state.originals ? kOriginals : kEquations)[ch.eq];
+    Equation e = (state.set == Set::Originals ? kOriginals : kEquations)[ch.eq];
+    const Program* p = customFor(ch.eq);
+    if (p) e = {nullptr, p->lo[0], p->hi[0], p->lo[1], p->hi[1], p->lo[2], p->hi[2]};
+    if (p != runner_[c].p) runner_[c].use(p);
     auto map = [](float v, uint8_t lo, uint8_t hi) { return (uint32_t)(lo + std::lround(v * (hi - lo))); };
     ch.a = map(clamp01(knob[K_A] + in.cvA * cvScale / 10.f), e.aMin, e.aMax);
     ch.b = map(clamp01(knob[K_B] + in.cvB * cvScale / 10.f), e.bMin, e.bMax);
@@ -90,6 +93,7 @@ void Engine::updateControls() {
             case Spread::Offset:
             case Spread::Detune:
                 ch_[1].eq = ch_[0].eq;
+                if (runner_[1].p != runner_[0].p) runner_[1].use(runner_[0].p);
                 ch_[1].a = ch_[0].a, ch_[1].b = ch_[0].b, ch_[1].c = ch_[0].c;
                 // Detune: B runs up to a semitone fast, so the patterns drift apart and meet again.
                 ch_[1].rate = ch_[0].rate * (state.spread == Spread::Detune ? std::exp2(s / 12.f) : 1.f);
@@ -245,8 +249,11 @@ void Engine::process(float& outA, float& outB) {
     } else {
         advance(ch_[1]);
     }
-    const Equation* set = state.originals ? kOriginals : kEquations;
-    for (auto& c : ch_) c.sample = set[c.eq].fn(c.t, c.a, c.b, c.c);
+    const Equation* set = state.set == Set::Originals ? kOriginals : kEquations;
+    for (int i = 0; i < 2; i++) {
+        Channel& c = ch_[i];
+        c.sample = runner_[i].p ? runner_[i].run(c.t, c.a, c.b, c.c) : set[c.eq].fn(c.t, c.a, c.b, c.c);
+    }
 
     // The chain, always in this order: cross-mod, bitcrush, filter, gate, delay (last, so echoes ring on after
     // the gate closes).

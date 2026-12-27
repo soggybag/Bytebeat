@@ -39,6 +39,7 @@ constexpr int kModes = 5;                                     // Offset, Detune,
 constexpr int kScenarios = 16 * kFxCases * kModes;
 constexpr uint32_t kScenarioMs = 100;
 const char *const kModeNames[kModes] = {"Offset", "Detune", "Vars", "Neighbour", "free"};
+const char *const kSetNames[3] = {"GlitchStorm", "original", "custom"};
 const char *const kFxNames[kFxCases] = {"OFF", "BIT", "XOR", "FLT", "DLY", "LPG", "ALL"};
 
 // Core 0 -> core 1: the scenario (inputs + state) through a sequence lock, and its number.
@@ -146,7 +147,8 @@ void publish(int scn, int pass) {
     st.fxHeld = fx < bb::kNumFx ? 0 : (1u << bb::kNumFx) - 2;
     for (int f = 1; f < bb::kNumFx; ++f) st.fxStored[f][0] = pick(), st.fxStored[f][1] = 1.f;
     st.editB = false;
-    st.originals = (pass >> 1) & 1;                            // passes 1, 4, 5: GlitchStorm; 2, 3, 6, 7: our own
+    // Two passes each: GlitchStorm, our own, custom (if an equation file is loaded).
+    st.set = static_cast<bb::Set>(((pass - 1) >> 1) % (g_engine.custom ? 3 : 2));
     for (int c = 0; c < 2; ++c) {                               // free mode: each channel its own settings
         st.stored[c][bb::K_ALGO] = c ? ((eq + 7) % 16 + 0.5f) / 16.f : in.knob[bb::K_ALGO];
         for (int k = bb::K_A; k < bb::K_CHANNEL_COUNT; ++k) st.stored[c][k] = c ? pick() : in.knob[k];
@@ -189,6 +191,10 @@ int main() {
 
     mcp4822::init();   // SPI runs with nothing attached; the write time is what counts
     g_engine.init(kSampleRate);
+    static bb::CustomSet custom;
+    if (custom.load(reinterpret_cast<const uint8_t *>(XIP_BASE + bb::CustomSet::kFlashOffset), bb::CustomSet::kMaxBytes))
+        g_engine.custom = &custom;
+    printf("Custom equations: %s\n", g_engine.custom ? "loaded" : "none");
     multicore_launch_core1(core1_audio);
 
     for (int pass = 1;; ++pass) {
@@ -222,7 +228,8 @@ int main() {
         uint64_t sum = 0, cnt = 0;
         for (int i = 0; i < kScenarios; ++i) sum += g_sumCyc[i], cnt += g_count[i];
         const float avg = cnt ? static_cast<float>(sum) / static_cast<float>(cnt) : 0.f;
-        printf("\nPass %d (%s, PITCH %s): average %.0f cycles = %.1f %% of the budget\n", pass,
+        printf("\nPass %d (%s equations, %s, PITCH %s): average %.0f cycles = %.1f %% of the budget\n", pass,
+               kSetNames[static_cast<int>(g_state.set)],
                (pass & 1) ? "gates off" : "clock + reset", (pass & 1) ? "top" : "random",
                static_cast<double>(avg), static_cast<double>(100.f * avg / budget));
         for (int i = 0; i < 5; ++i) {

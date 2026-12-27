@@ -9,27 +9,12 @@
 // Each has a step or speed control, and two that change the pattern or the tone. As in equations.cpp, everything is
 // unsigned 32-bit, with no divide by zero and no shift of 32 or more anywhere in the knob ranges.
 #include "bytebeat/equations.h"
+#include "bytebeat/ops.h"
 
 namespace bytebeat {
 namespace {
 
-using u32 = uint32_t;
-
-// Major pentatonic, in 24ths: any two notes sound fine together. Three octaves, then it wraps.
-inline u32 pent(u32 n) {
-    static const uint8_t kNotes[5] = {24, 27, 30, 36, 40};
-    n %= 15;
-    return (u32)kNotes[n % 5] << (n / 5);
-}
-inline u32 tri(u32 p) { p &= 255; return p < 128 ? 2 * p : 511 - 2 * p; }
-// 0..255 level on a wave centred on 128, so a fade doesn't drag the DC along.
-inline u32 vca(u32 w, u32 level) { return (u32)(128 + ((((int)(w & 255) - 128) * (int)level) >> 8)); }
-inline u32 decay(u32 t, u32 n) { return 255 - ((t >> (n - 8)) & 255); }   // 255 to 0 over each 2^n samples (n >= 8)
-// A mixer channel: n eighths of the wave, as a signed value. out() adds the channels up and clips.
-inline int ch(u32 w, int n) { return ((int)(w & 255) - 128) * n; }
-inline uint8_t out(int sum) { sum = 128 + sum / 8; return (uint8_t)(sum < 0 ? 0 : sum > 255 ? 255 : sum); }
-inline u32 hash(u32 x) { x *= 0x9E3779B1u; x ^= x >> 15; x *= 0x85EBCA77u; return x ^ (x >> 13); }
-inline u32 ones(u32 x) { u32 n = 0; for (; x; x &= x - 1) ++n; return n; }
+using namespace ops;
 
 // 0 Plucks: an arpeggio c notes long that strides b scale steps at a time. a = step length.
 uint8_t pluck(u32 t, u32 a, u32 b, u32 c) {
@@ -51,7 +36,7 @@ uint8_t drums(u32 t, u32 a, u32 b, u32 c) {
     const u32 kick = vca(tri(2048 * x / (x + 500)), decay(t, a));
     const u32 hat = ((b >> (h & 7)) & 1) ? vca(hash(t), decay(t, a - 2) >> 1) : 128;
     const u32 bass = (t * pent((t >> a) * c % 5) >> 4) & 128 ? 255 : 0;
-    return out(ch(kick, 7) + ch(hat, 6) + ch(bass, 2));
+    return out(gain(kick, 7) + gain(hat, 6) + gain(bass, 2));
 }
 // 4 Chords: three overtone-gated voices in one of 8 chords (a). b, c = how fast they open.
 uint8_t chords(u32 t, u32 a, u32 b, u32 c) {
@@ -87,7 +72,7 @@ uint8_t talker(u32 t, u32 a, u32 b, u32 c) {
 uint8_t euclid(u32 t, u32 a, u32 b, u32 c) {
     const u32 s = t >> a, i = s % c;
     const u32 hit = i * b % c < b ? decay(t, a) : 0;
-    return out(ch(vca(t * pent(i + s / c % 4) >> 3, hit), 7) + ch(vca(t * 24 >> 4, decay(t, a + 2)), 4));
+    return out(gain(vca(t * pent(i + s / c % 4) >> 3, hit), 7) + gain(vca(t * 24 >> 4, decay(t, a + 2)), 4));
 }
 // 10 Whistlers: t squared is a pitch that never stops rising, and aliasing folds it back down. c = tone under it.
 uint8_t whistlers(u32 t, u32 a, u32 b, u32 c) {
@@ -121,7 +106,7 @@ uint8_t song(u32 t, u32 a, u32 b, u32 c) {
     const u32 snare = (s & 3) == 2 ? vca(hash(t >> 1), decay(t, c)) : 128;
     const u32 bass = vca((t * pent((s >> 2) * b % 5) >> 4), decay(t, c));
     const u32 lead = vca((t * pent(5 + (ones(s * a & 63) + (s >> 4)) % 8) >> 3) & 128 ? 255 : 0, decay(t, c) >> 1);
-    return out(ch(kick, 6) + ch(snare, 5) + ch(bass, 4) + ch(lead, 4));
+    return out(gain(kick, 6) + gain(snare, 5) + gain(bass, 4) + gain(lead, 4));
 }
 
 }  // namespace

@@ -33,7 +33,7 @@ These controls apply to both channels when linked or only to the selected channe
 
 ## Equation sets
 
-There are two sets of 16. Hold **A/B** while powering up to switch: STATUS flashes blue for GlitchStorm, red for Originals. In VCV it's in the right-click menu.
+There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). In VCV it's in the right-click menu.
 
 **GlitchStorm:** the classic set, noisy and unpredictable. **Originals:** made for this module, more rhythmic and in tune:
 
@@ -55,6 +55,16 @@ There are two sets of 16. Hold **A/B** while powering up to switch: STATUS flash
 | 13 | **Canon** | A melody against a slower copy | Step length | Melody | How much slower |
 | 14 | **Arcade** | Laser zaps | Fall | Step length | Height |
 | 15 | **Song** | Drums, bass and lead together | Lead | Bass line | Tempo (left = faster) |
+
+### Your own equations
+
+Write equations, or change these, on the [equation editor page](https://soggybag.github.io/Bytebeat/). It plays them as you type and makes a `.uf2` file for the module:
+
+1. Turn the rack off. Hold BOOTSEL on the Pico while plugging its USB cable into a computer.
+2. Drag the file onto the RP2350 drive that appears.
+3. Unplug USB, then hold **A/B** while turning the rack on until STATUS flashes purple. You only need this the first time.
+
+A new file replaces the last one. The built-in sets, calibration and firmware stay as they are.
 
 ## SPREAD modes (linked: press A/B)
 

@@ -63,7 +63,7 @@ int main() {
         for (float k : {0.5f, 0.25f, 0.8f}) {
             bytebeat::Engine o;
             o.init(sr);
-            o.state.originals = true;
+            o.state.set = bytebeat::Set::Originals;
             o.in.knob[bytebeat::K_ALGO] = (q + 0.5f) / bytebeat::kNumEquations;
             o.in.knob[bytebeat::K_PITCH] = 5.f / 7.f;
             for (int i : {bytebeat::K_A, bytebeat::K_B, bytebeat::K_C}) o.in.knob[i] = k;

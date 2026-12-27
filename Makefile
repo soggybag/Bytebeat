@@ -9,6 +9,8 @@
 #   make test          build and run the unit tests
 #   make test-ubsan    the same with -fsanitize=undefined,address (catches x % 0, bad shifts)
 #   make render        build/render/eqNN.wav for every equation, and fx.wav
+#   make web-serve     the equation editor page at http://127.0.0.1:8124 (web/)
+#   make web-test      its compiler and preview against the shared core
 #   make panel         regenerate res/Bytebeat.svg + src/panel_layout.hpp from tools/make_panel.py
 #   make panel-preview  same, plus build/panel_preview.png with component outlines (macOS)
 #
@@ -52,7 +54,7 @@ DSP_HDR := $(wildcard dsp/include/bytebeat/*.h)
 RACK_USER_DIR_MAC ?= $(HOME)/Library/Application Support/Rack2
 RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
-.PHONY: test test-ubsan render panel panel-preview vcv-link firmware firmware-hwtest firmware-bench
+.PHONY: web web-test web-serve test test-ubsan render panel panel-preview vcv-link firmware firmware-hwtest firmware-bench
 
 $(DESKTOP)/tests: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
@@ -65,6 +67,24 @@ $(DESKTOP)/tests-ubsan: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
 $(DESKTOP)/render: tools/render.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/render.cpp $(DSP_SRC)
+
+# ---- Equation editor page (web/): plain files, nothing to compile ----------------
+web:
+	@mkdir -p build/web
+	cp web/*.html web/*.css web/*.js build/web/
+
+web-serve: web
+	python3 -m http.server 8124 --bind 127.0.0.1 --directory build/web
+
+$(DESKTOP)/run_set: tools/run_set.cpp $(DSP_SRC) $(DSP_HDR)
+	@mkdir -p $(@D)
+	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -fsanitize=undefined,address -fno-sanitize-recover=undefined -o $@ tools/run_set.cpp $(DSP_SRC)
+
+# The page's compiler and preview against the module's code.
+web-test: $(DESKTOP)/run_set
+	@mkdir -p build/web-test
+	@for f in compiler sets; do cp web/$$f.js build/web-test/$$f.mjs; done; cp web/test.mjs build/web-test/
+	node build/web-test/test.mjs
 
 test: $(DESKTOP)/tests
 	./$(DESKTOP)/tests

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "bytebeat/equations.h"
+#include "bytebeat/program.h"
 
 namespace bytebeat {
 
@@ -17,6 +18,7 @@ enum class Spread : uint8_t { Offset, Detune, Vars, Neighbour, Count };   // wha
 // The number is what the DLY / XOR / BIT lights show in binary (4 / 2 / 1), so those three light alone.
 enum class Fx : uint8_t { Off, Crush, Xmod, Filter, Delay, Gate, Count };
 constexpr int kNumFx = (int)Fx::Count;
+enum class Set : uint8_t { GlitchStorm, Originals, Custom, Count };       // Custom: from the equation editor page
 enum class CvTarget : uint8_t { Both, AOnly };                         // free mode: where the CVs go
 
 struct Inputs {
@@ -39,7 +41,7 @@ struct State {
     uint8_t fxHeld = 0;                       // bit n = effect n stays on when another one is selected
     float fxStored[kNumFx][2] = {{0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}};  // TIME, AMOUNT
     CvTarget cvTarget = CvTarget::Both;
-    bool originals = false;                   // equation set: GlitchStorm's or our own
+    Set set = Set::GlitchStorm;
     float stored[2][K_CHANNEL_COUNT] = {{0.f, 0.5f, 0.5f, 0.5f, 0.5f}, {0.f, 0.5f, 0.5f, 0.5f, 0.5f}};
 };
 
@@ -71,6 +73,8 @@ public:
 
     Inputs in;
     State state;
+    const CustomSet* custom = nullptr;        // a loaded set, or none (then Set::Custom plays GlitchStorm)
+    const Program* customFor(int eq) const { return state.set == Set::Custom && custom ? &custom->program[eq] : nullptr; }
     Lights lights() const;
 
     // Readouts for the UI / tests
@@ -106,6 +110,7 @@ private:
     float fs_ = 48000.f;
     int countdown_ = 0;
     Channel ch_[2];
+    Runner runner_[2];
     Delay delay_[2];
     bool picked_[K_CHANNEL_COUNT] = {true, true, true, true, true};
     float lastRaw_[K_CHANNEL_COUNT] = {};

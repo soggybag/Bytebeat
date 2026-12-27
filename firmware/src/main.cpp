@@ -10,7 +10,7 @@
 //   A/B while LINKED   next SPREAD mode (Offset, Detune, Vars, Neighbour), shown on the ALGO LEDs for 1.5 s
 //   A/B held 1 s, FREE CV target: both channels <-> A only (STATUS flashes green = both, red = A only)
 //   LINK at power-up   DC removal on / off (STATUS flashes green = on, red = off)
-//   A/B at power-up    equation set: GlitchStorm <-> our own (STATUS flashes green = GlitchStorm, red = our own)
+//   A/B at power-up    equation set: GlitchStorm -> our own -> custom, if loaded (STATUS flashes green, red, both)
 //   FX at power-up     calibration
 // FX itself (tap = next effect, hold = keep it on) is handled in the engine, blinking lights included.
 
@@ -268,15 +268,23 @@ int main() {
         flashStatus(s.dcBlock, !s.dcBlock, 3);
         while (controls::link().down) settle(s.cal, 10);
     }
+    // Custom equations: checked and copied to RAM here, before core 1 starts and the flash may be busy.
+    static bb::CustomSet custom;
+    const bool haveCustom = custom.load(reinterpret_cast<const uint8_t *>(XIP_BASE + bb::CustomSet::kFlashOffset),
+                                        bb::CustomSet::kMaxBytes);
+    if (haveCustom) g_engine.custom = &custom;
+
     if (controls::edit().down) {
-        s.state.originals = !s.state.originals;
+        const int sets = haveCustom ? 3 : 2;
+        s.state.set = static_cast<bb::Set>((static_cast<int>(s.state.set) + 1) % sets);
         settings::save(s);
-        flashStatus(!s.state.originals, s.state.originals, 3);
+        flashStatus(s.state.set != bb::Set::Originals, s.state.set != bb::Set::GlitchStorm, 3);
         while (controls::edit().down) settle(s.cal, 10);
         settle(s.cal, 2);  // use up the release, so it isn't a tap
     }
     printf("Bytebeat v0.1 firmware. Settings %s, DC removal %s, %s equations.\n", loaded ? "loaded" : "defaults",
-           s.dcBlock ? "on" : "off", s.state.originals ? "original" : "GlitchStorm");
+           s.dcBlock ? "on" : "off", s.state.set == bb::Set::GlitchStorm ? "GlitchStorm" : s.state.set == bb::Set::Originals ? "original" : "custom");
+    printf("Custom equations: %s.\n", haveCustom ? "loaded" : "none");
 
     g_dcBlock = s.dcBlock;
     g_engine.init(kSampleRate);

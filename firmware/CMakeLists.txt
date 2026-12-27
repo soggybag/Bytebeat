@@ -44,6 +44,9 @@ pico_enable_stdio_uart(bytebeat_hwtest 0)           # GP0/GP1 are LEDs
 pico_set_program_name(bytebeat_hwtest "Bytebeat HW test")
 pico_add_extra_outputs(bytebeat_hwtest)
 
+# Keeps each equation operation's own jump to the next one (dsp/src/program.cpp): GCC would merge them again.
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../dsp/src/program.cpp PROPERTIES COMPILE_OPTIONS "-fno-gcse;-fno-crossjumping")
+
 # The module: the shared dsp/ engine (as the VCV plugin) on the panel.
 set(DSP ${CMAKE_CURRENT_LIST_DIR}/../dsp)
 file(GLOB DSP_SOURCES ${DSP}/src/*.cpp)

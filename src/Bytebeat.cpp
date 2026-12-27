@@ -6,6 +6,12 @@
 #include "panel_layout.hpp"
 #include "bytebeat/engine.h"
 
+#include <osdialog.h>
+
+#include <atomic>
+#include <cstring>
+#include <memory>
+
 namespace bb = bytebeat;
 
 struct Bytebeat : Module {
@@ -28,6 +34,22 @@ struct Bytebeat : Module {
     };
 
     bb::Engine engine;
+    // Custom equations. The audio thread picks up a new set between samples; old ones stay until the module goes,
+    // because it may still be playing one.
+    std::vector<std::unique_ptr<bb::CustomSet>> customSets;
+    std::atomic<const bb::CustomSet*> custom{nullptr};
+    std::string customPath;
+
+    bool loadCustom(const std::string& path) {
+        std::vector<uint8_t> file;
+        try { file = system::readFile(path); } catch (Exception&) { return false; }
+        auto set = std::make_unique<bb::CustomSet>();
+        if (!set->loadUf2(file.data(), file.size())) return false;
+        customPath = path;
+        custom = set.get();
+        customSets.push_back(std::move(set));
+        return true;
+    }
     dsp::BooleanTrigger linkButton, editButton;
     dsp::SchmittTrigger resetIn, clockIn;
     dsp::ClockDivider lightDivider;
@@ -71,6 +93,7 @@ struct Bytebeat : Module {
     }
 
     void process(const ProcessArgs& args) override {
+        engine.custom = custom;
         bb::Inputs& in = engine.in;
         in.knob[bb::K_ALGO] = (params[ALGO_PARAM].getValue() + 0.5f) / bb::kNumEquations;
         in.knob[bb::K_A] = params[A_PARAM].getValue();
@@ -135,7 +158,8 @@ struct Bytebeat : Module {
             for (int k = 0; k < 2; k++) json_array_append_new(fxStored, json_real(s.fxStored[f][k]));
         json_object_set_new(root, "fxStored", fxStored);
         json_object_set_new(root, "cvTarget", json_integer((int)s.cvTarget));
-        json_object_set_new(root, "originals", json_boolean(s.originals));
+        json_object_set_new(root, "equationSet", json_integer((int)s.set));
+        if (!customPath.empty()) json_object_set_new(root, "customPath", json_string(customPath.c_str()));
         json_object_set_new(root, "dcBlock", json_boolean(dcBlock));
         json_t* stored = json_array();
         for (int c = 0; c < 2; c++)
@@ -161,7 +185,10 @@ struct Bytebeat : Module {
                 for (int k = 0; k < 2; k++)
                     if (json_t* v = json_array_get(a, f * 2 + k)) s.fxStored[f][k] = clamp((float)json_number_value(v), 0.f, 1.f);
         if (json_t* j = json_object_get(root, "cvTarget")) s.cvTarget = (bb::CvTarget)(json_integer_value(j) ? 1 : 0);
-        if (json_t* j = json_object_get(root, "originals")) s.originals = json_boolean_value(j);
+        if (json_t* j = json_object_get(root, "equationSet"))
+            s.set = (bb::Set)clamp((int)json_integer_value(j), 0, (int)bb::Set::Count - 1);
+        if (json_t* j = json_object_get(root, "customPath"))
+            if (!loadCustom(json_string_value(j))) customPath = json_string_value(j);   // moved: keep the path in the patch
         if (json_t* j = json_object_get(root, "dcBlock")) dcBlock = json_boolean_value(j);
         if (json_t* a = json_object_get(root, "stored"))
             for (int c = 0; c < 2; c++)
@@ -227,8 +254,18 @@ struct BytebeatWidget : ModuleWidget {
         bb::State& s = module->engine.state;
         menu->addChild(new MenuSeparator);
         menu->addChild(createIndexSubmenuItem(
-            "Equations", {"GlitchStorm", "Originals"}, [&s]() { return (size_t)s.originals; },
-            [&s](size_t i) { s.originals = i == 1; }));
+            "Equations", {"GlitchStorm", "Originals", module->custom ? "Custom: " + system::getFilename(module->customPath) : "Custom (none loaded)"},
+            [&s]() { return (size_t)s.set; }, [&s](size_t i) { s.set = (bb::Set)i; }));
+        menu->addChild(createMenuItem("Load custom equations…", "", [=]() {
+            osdialog_filters* filters = osdialog_filters_parse("Bytebeat equations:uf2");
+            const std::string dir = module->customPath.empty() ? "" : system::getDirectory(module->customPath);
+            char* path = osdialog_file(OSDIALOG_OPEN, dir.empty() ? nullptr : dir.c_str(), nullptr, filters);
+            osdialog_filters_free(filters);
+            if (!path) return;
+            if (module->loadCustom(path)) module->engine.state.set = bb::Set::Custom;
+            else osdialog_message(OSDIALOG_WARNING, OSDIALOG_OK, "That isn't an equation file from the Bytebeat editor page, or it's damaged.");
+            std::free(path);
+        }));
         menu->addChild(createSubmenuItem("Effects kept on", "", [&s](Menu* sub) {
             const char* names[bb::kNumFx] = {"", "BIT: bitcrush", "XOR: cross-mod", "BIT + XOR: filter", "DLY: delay", "DLY + BIT: low pass gate"};
             for (int f = 1; f < bb::kNumFx; f++)

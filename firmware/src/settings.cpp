@@ -22,7 +22,7 @@ struct Record {
 };
 static_assert(sizeof(Record) <= FLASH_PAGE_SIZE * 4, "settings record too big");
 
-static_assert(sizeof(bytebeat::State) == 100 && offsetof(bytebeat::State, originals) == 57);
+static_assert(sizeof(bytebeat::State) == 100 && offsetof(bytebeat::State, set) == 57);
 
 template <typename R>
 uint32_t checksum(const R &r) {
@@ -82,8 +82,9 @@ bool load(Settings &s) {
         s = defaults();
         return false;
     }
-    if (r.version == 2) reinterpret_cast<uint8_t *>(&r.s.state)[offsetof(bytebeat::State, originals)] = 0;  // was padding
+    if (r.version == 2) reinterpret_cast<uint8_t *>(&r.s.state)[offsetof(bytebeat::State, set)] = 0;  // was padding
     s = r.s;
+    if (s.state.set >= bytebeat::Set::Count) s.state.set = bytebeat::Set::GlitchStorm;
     return true;
 }
 

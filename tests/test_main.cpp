@@ -83,7 +83,7 @@ static void testOriginals() {
     }
     Engine e;
     e.init(48000);
-    e.state.originals = true;
+    e.state.set = Set::Originals;
     run(e, 4800);
 }
 
