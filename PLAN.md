@@ -80,6 +80,26 @@ Suggested v0: **lo-fi delay** (TIME, FEEDBACK, MIX) and **cross-mod** as a LINK-
 - **2026-12-09: hardware v0.1 designed** (`hardware/`, see `hardware/docs/Hardware Decisions.md` and `Pin map.md`): Pico 2 on the back, MCP4822 DAC (not PWM) into ±5 V DC-coupled outputs, CVSpeak's power / mux / CV / gate blocks, 4-layer board routed (DRC clean apart from accepted courtyard overlaps, parity clean), front panel with holes checked against the board, JLC files in `hardware/production/`. Panel changed for real parts: plain buttons, one red/green STATUS LED (replaces the lit LINK and A/B buttons), ALGO LEDs in a vertical column. Not ordered yet (MCP4822 = LCSC C16040). **Pico firmware:** hardware test written 2026-12-09 (`firmware/`, `make firmware-hwtest`, bring-up steps in `firmware/README.md`); module firmware written the same day (`make firmware`: dsp/ engine at 40 kHz, flash settings, calibration, panel gestures for the VCV menu options). Neither has run on hardware. Board fix 2026-12-09: CV jacks J1–J8 now have TN to GND (unpatched inputs read 0 V, not +1.5 V); fab files regenerated.
 - **2026-12-09: board v0.1 ordered** from JLCPCB (main board + front panel). Tag `hw-v0.1`, archive in `archive/hw-v0.1/` (schematic and board PDFs, iBOM, parts list, the exact fab files). Next: bring-up with `firmware/README.md`, then the module firmware on hardware.
 
+## 6b. Effects: keep it simple (to decide after a longer test)
+
+2026-12-26: five effects in binary on the three FX lights, tap = next, hold = keep on. It works on the module, but the user finds it may be **too complicated or confusing**. The goal: the basic features are easy to reach, and the extras are there for people who want them.
+
+What may confuse people:
+- Binary lights: two lights together mean a third effect, and the panel doesn't say so.
+- Tapping passes through every effect, including the gate, which is silent with AMOUNT down.
+- Three light patterns (steady, wink, fast blink), and pickup on the FX knobs.
+- "Off" doesn't stop kept effects.
+- The TIME / AMOUNT jacks move to whichever effect is selected.
+
+Ideas:
+1. **Basic / advanced setting** (suggested). Basic is the default: tap steps Off → DLY → XOR → BIT, one light each, as printed. Advanced adds the filter, the gate and hold. Switched by a power-up gesture (e.g. hold A/B) and saved; a menu item in VCV.
+2. No setting: tap steps through the printed three only; a hidden gesture (e.g. hold LINK + tap FX) reaches the others.
+3. Fewer light patterns: show "kept" only while FX is pressed.
+4. Make the gate harder to mistake for a fault: open it fully when it's selected with AMOUNT down and nothing has plucked it yet.
+5. Next panel revision: a light and a label for each effect.
+
+To check in the longer test: which effects get used, whether stacking gets used, how often the gate's silence or the light patterns confuse, and the CPU load (`make firmware-bench`, not run yet).
+
 ## 7. Open questions
 
 1. LINK: a **button with an LED** (can double as EDIT A/B and shift) or a **toggle switch** (the state is visible at a glance)?

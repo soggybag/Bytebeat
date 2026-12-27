@@ -28,7 +28,7 @@ struct Bytebeat : Module {
     };
 
     bb::Engine engine;
-    dsp::BooleanTrigger fxButton, linkButton, editButton;
+    dsp::BooleanTrigger linkButton, editButton;
     dsp::SchmittTrigger resetIn, clockIn;
     dsp::ClockDivider lightDivider;
     bool dcBlock = true;                 // as the hardware firmware: its output is DC coupled, DC removed in code
@@ -43,9 +43,9 @@ struct Bytebeat : Module {
         configParam(A_PARAM, 0.f, 1.f, 0.5f, "Variable A", "%", 0.f, 100.f);
         configParam(B_PARAM, 0.f, 1.f, 0.5f, "Variable B", "%", 0.f, 100.f);
         configParam(C_PARAM, 0.f, 1.f, 0.5f, "Variable C", "%", 0.f, 100.f);
-        configParam(FX_TIME_PARAM, 0.f, 1.f, 0.5f, "FX time / operator / hold", "%", 0.f, 100.f);
-        configParam(FX_AMOUNT_PARAM, 0.f, 1.f, 0.f, "FX amount", "%", 0.f, 100.f);
-        configButton(FX_BUTTON, "FX: delay / cross-mod / bitcrush");
+        configParam(FX_TIME_PARAM, 0.f, 1.f, 0.5f, "FX time / operator / hold / cutoff / decay", "%", 0.f, 100.f);
+        configParam(FX_AMOUNT_PARAM, 0.f, 1.f, 0.f, "FX amount / bits / resonance / level", "%", 0.f, 100.f);
+        configButton(FX_BUTTON, "FX (tap = next, hold = keep on)");
         configButton(LINK_BUTTON, "Link channels");
         configButton(EDIT_BUTTON, "Edit channel A / B (free mode)");
         configInput(ALGO_CV, "Equation CV (±5 V = ±8 steps)");
@@ -56,7 +56,7 @@ struct Bytebeat : Module {
         configInput(SPREAD_CV, "Spread CV");
         configInput(TIME_CV, "FX time CV");
         configInput(FX_CV, "FX amount CV");
-        configInput(RESET_INPUT, "Reset (t = 0)");
+        configInput(RESET_INPUT, "Reset (t = 0, plucks the low pass gate)");
         configInput(CLOCK_INPUT, "Clock (syncs the delay time)");
         configOutput(OUT_A, "Channel A");
         configOutput(OUT_B, "Channel B");
@@ -90,7 +90,7 @@ struct Bytebeat : Module {
         in.cvFx = inputs[FX_CV].getVoltage();
         in.reset = resetIn.process(inputs[RESET_INPUT].getVoltage(), 0.5f, 1.5f);
         in.clock = clockIn.process(inputs[CLOCK_INPUT].getVoltage(), 0.5f, 1.5f);
-        if (fxButton.process(params[FX_BUTTON].getValue() > 0.f)) engine.pressFx();
+        in.fxButton = params[FX_BUTTON].getValue() > 0.f;
         if (linkButton.process(params[LINK_BUTTON].getValue() > 0.f)) engine.pressLink();
         if (editButton.process(params[EDIT_BUTTON].getValue() > 0.f)) engine.pressEdit();
 
@@ -112,9 +112,9 @@ struct Bytebeat : Module {
             const bb::Lights l = engine.lights();
             for (int bit = 0; bit < 4; bit++)
                 lights[ALGO8_LIGHT + bit].setBrightness((l.algo >> (3 - bit)) & 1 ? 1.f : 0.f);
-            lights[FX_DELAY_LIGHT].setBrightness(l.fx == bb::Fx::Delay);
-            lights[FX_XMOD_LIGHT].setBrightness(l.fx == bb::Fx::Xmod);
-            lights[FX_CRUSH_LIGHT].setBrightness(l.fx == bb::Fx::Crush);
+            lights[FX_DELAY_LIGHT].setBrightness((l.fxBits >> 2) & 1);
+            lights[FX_XMOD_LIGHT].setBrightness((l.fxBits >> 1) & 1);
+            lights[FX_CRUSH_LIGHT].setBrightness(l.fxBits & 1);
             // Status: green = editing A, red = editing B, both (amber) = linked. Blinks while a knob waits for pickup.
             const float on = (l.pickupPending && blink > 0.5f) ? 0.15f : 1.f;
             lights[STATUS_LIGHT_GREEN].setBrightness(l.editA ? on : 0.f);
@@ -128,7 +128,12 @@ struct Bytebeat : Module {
         json_object_set_new(root, "linked", json_boolean(s.linked));
         json_object_set_new(root, "editB", json_boolean(s.editB));
         json_object_set_new(root, "spread", json_integer((int)s.spread));
-        json_object_set_new(root, "fx", json_integer((int)s.fx));
+        json_object_set_new(root, "fxSelected", json_integer((int)s.fx));
+        json_object_set_new(root, "fxHeld", json_integer(s.fxHeld));
+        json_t* fxStored = json_array();
+        for (int f = 0; f < bb::kNumFx; f++)
+            for (int k = 0; k < 2; k++) json_array_append_new(fxStored, json_real(s.fxStored[f][k]));
+        json_object_set_new(root, "fxStored", fxStored);
         json_object_set_new(root, "cvTarget", json_integer((int)s.cvTarget));
         json_object_set_new(root, "dcBlock", json_boolean(dcBlock));
         json_t* stored = json_array();
@@ -144,8 +149,16 @@ struct Bytebeat : Module {
         if (json_t* j = json_object_get(root, "editB")) s.editB = json_boolean_value(j);
         if (json_t* j = json_object_get(root, "spread"))
             s.spread = (bb::Spread)clamp((int)json_integer_value(j), 0, (int)bb::Spread::Count - 1);
-        if (json_t* j = json_object_get(root, "fx"))
-            s.fx = (bb::Fx)clamp((int)json_integer_value(j), 0, (int)bb::Fx::Count - 1);
+        if (json_t* j = json_object_get(root, "fx")) {   // patches from before the effect chain
+            const bb::Fx old[3] = {bb::Fx::Delay, bb::Fx::Xmod, bb::Fx::Crush};
+            s.fx = old[clamp((int)json_integer_value(j), 0, 2)];
+        }
+        if (json_t* j = json_object_get(root, "fxSelected")) s.fx = (bb::Fx)clamp((int)json_integer_value(j), 0, bb::kNumFx - 1);
+        if (json_t* j = json_object_get(root, "fxHeld")) s.fxHeld = json_integer_value(j) & ((1 << bb::kNumFx) - 2);
+        if (json_t* a = json_object_get(root, "fxStored"))
+            for (int f = 0; f < bb::kNumFx; f++)
+                for (int k = 0; k < 2; k++)
+                    if (json_t* v = json_array_get(a, f * 2 + k)) s.fxStored[f][k] = clamp((float)json_number_value(v), 0.f, 1.f);
         if (json_t* j = json_object_get(root, "cvTarget")) s.cvTarget = (bb::CvTarget)(json_integer_value(j) ? 1 : 0);
         if (json_t* j = json_object_get(root, "dcBlock")) dcBlock = json_boolean_value(j);
         if (json_t* a = json_object_get(root, "stored"))
@@ -211,6 +224,12 @@ struct BytebeatWidget : ModuleWidget {
         if (!module) return;
         bb::State& s = module->engine.state;
         menu->addChild(new MenuSeparator);
+        menu->addChild(createSubmenuItem("Effects kept on", "", [&s](Menu* sub) {
+            const char* names[bb::kNumFx] = {"", "BIT: bitcrush", "XOR: cross-mod", "BIT + XOR: filter", "DLY: delay", "DLY + BIT: low pass gate"};
+            for (int f = 1; f < bb::kNumFx; f++)
+                sub->addChild(createBoolMenuItem(names[f], "", [&s, f]() { return (s.fxHeld >> f) & 1; },
+                                                 [&s, f](bool on) { s.fxHeld = on ? s.fxHeld | (1 << f) : s.fxHeld & ~(1 << f); }));
+        }));
         menu->addChild(createIndexSubmenuItem(
             "SPREAD (linked)", {"Offset t (echo / width)", "Detune (drift)", "Shift A/B/C", "Neighbour equation"},
             [&s]() { return (size_t)s.spread; }, [&s](size_t i) { s.spread = (bb::Spread)i; }));

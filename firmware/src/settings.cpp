@@ -12,7 +12,7 @@ namespace settings {
 namespace {
 
 constexpr uint32_t kMagic = 0x42594245;  // "BYBE"
-constexpr uint32_t kVersion = 1;         // bump when Settings changes layout
+constexpr uint32_t kVersion = 2;         // bump when Settings changes layout
 constexpr uint32_t kOffset = PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE;
 
 struct Record {
@@ -22,11 +22,44 @@ struct Record {
 };
 static_assert(sizeof(Record) <= FLASH_PAGE_SIZE * 4, "settings record too big");
 
-uint32_t checksum(const Record &r) {
+template <typename R>
+uint32_t checksum(const R &r) {
     const auto *p = reinterpret_cast<const uint8_t *>(&r);
     uint32_t h = 2166136261u;  // FNV-1a over everything before `sum`
-    for (size_t i = 0; i < offsetof(Record, sum); ++i) h = (h ^ p[i]) * 16777619u;
+    for (size_t i = 0; i < offsetof(R, sum); ++i) h = (h ^ p[i]) * 16777619u;
     return h;
+}
+
+// Version 1 (one effect at a time), so an update keeps the calibration.
+struct SettingsV1 {
+    bool linked, editB;
+    uint8_t spread, fx, cvTarget;   // fx: 0 delay, 1 cross-mod, 2 bitcrush
+    float stored[2][5];
+    bool dcBlock;
+    Calibration cal;
+};
+struct RecordV1 {
+    uint32_t magic, version, size;
+    SettingsV1 s;
+    uint32_t sum;
+};
+static_assert(sizeof(SettingsV1) == 88 && sizeof(((SettingsV1 *)nullptr)->stored) == sizeof(bytebeat::State::stored));
+
+bool loadV1(Settings &s) {
+    RecordV1 r;
+    std::memcpy(&r, reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof r);
+    if (r.magic != kMagic || r.version != 1 || r.size != sizeof(SettingsV1) || r.sum != checksum(r)) return false;
+    s = defaults();
+    s.state.linked = r.s.linked;
+    s.state.editB = r.s.editB;
+    s.state.spread = static_cast<bytebeat::Spread>(r.s.spread % static_cast<int>(bytebeat::Spread::Count));
+    constexpr bytebeat::Fx kOld[3] = {bytebeat::Fx::Delay, bytebeat::Fx::Xmod, bytebeat::Fx::Crush};
+    s.state.fx = kOld[r.s.fx % 3];
+    s.state.cvTarget = r.s.cvTarget ? bytebeat::CvTarget::AOnly : bytebeat::CvTarget::Both;
+    std::memcpy(s.state.stored, r.s.stored, sizeof r.s.stored);
+    s.dcBlock = r.s.dcBlock;
+    s.cal = r.s.cal;
+    return true;
 }
 
 }  // namespace
@@ -43,6 +76,7 @@ bool load(Settings &s) {
     Record r;
     std::memcpy(static_cast<void *>(&r), reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof r);
     if (r.magic != kMagic || r.version != kVersion || r.size != sizeof(Settings) || r.sum != checksum(r)) {
+        if (loadV1(s)) return true;  // written in the new format at the next save
         s = defaults();
         return false;
     }

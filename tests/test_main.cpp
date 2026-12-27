@@ -177,6 +177,148 @@ static void testFxAll() {
             }
 }
 
+static float rmsA(Engine& e, int n) {
+    double sum = 0;
+    float a, b;
+    for (int i = 0; i < n; i++) e.process(a, b), sum += (double)a * (double)a;
+    return (float)std::sqrt(sum / n);
+}
+
+static void button(Engine& e, float seconds) {
+    e.in.fxButton = true;
+    run(e, (int)(seconds * 48000.f));
+    e.in.fxButton = false;
+    run(e, 64);
+}
+
+// Tap = next, hold = keep on; the lights are the effect number in binary.
+static void testFxButton() {
+    Engine e;
+    e.init(48000);
+    e.state.fx = Fx::Off;
+    run(e, 9600);
+    CHECK(e.lights().fxBits == 0);
+    for (int f = 1; f < kNumFx; f++) {
+        button(e, 0.1f);
+        CHECK(e.state.fx == (Fx)f && e.lights().fxBits == f && e.state.fxHeld == 0);
+    }
+    button(e, 0.1f);
+    CHECK(e.state.fx == Fx::Off);
+    button(e, 0.1f);
+    button(e, 1.f);                   // keep BIT on; the release is not a tap
+    CHECK(e.state.fx == Fx::Crush && e.state.fxHeld == 2);
+    button(e, 0.1f);
+    CHECK(e.state.fx == Fx::Xmod && e.fxActive(Fx::Crush) && e.fxActive(Fx::Xmod));
+    button(e, 0.1f);
+    CHECK(e.fxActive(Fx::Crush) && !e.fxActive(Fx::Xmod));
+    e.state.fx = Fx::Off;
+    button(e, 1.f);                   // hold on Off: everything off
+    CHECK(e.state.fxHeld == 0 && e.state.fx == Fx::Off);
+    Engine p;                         // held since before power-up: ignored
+    p.init(48000);
+    button(p, 1.f);
+    CHECK(p.state.fx == Fx::Delay && p.state.fxHeld == 0);
+}
+
+// A kept effect holds its settings while the knobs drive another one, and waits for pickup on return.
+static void testFxPickup() {
+    Engine e;
+    e.init(48000);
+    e.state.fx = Fx::Filter;
+    e.in.fxTime = 0.3f, e.in.fxAmount = 0.4f;
+    run(e, 64);
+    e.holdFx();
+    e.pressFx();
+    CHECK(e.state.fx == Fx::Delay);
+    e.in.fxTime = 0.8f, e.in.fxAmount = 0.9f, e.in.cvTime = 5.f;
+    run(e, 64);
+    CHECK(std::fabs(e.state.fxStored[(int)Fx::Filter][0] - 0.3f) < 1e-6f);
+    CHECK(std::fabs(e.state.fxStored[(int)Fx::Delay][0] - 0.8f) < 1e-6f);
+    e.state.fx = Fx::Xmod;
+    e.pressFx();                      // back on the filter
+    run(e, 64);
+    CHECK(std::fabs(e.state.fxStored[(int)Fx::Filter][0] - 0.3f) < 1e-6f);
+    e.in.fxTime = 0.25f;              // passes 0.3
+    run(e, 64);
+    CHECK(std::fabs(e.state.fxStored[(int)Fx::Filter][0] - 0.25f) < 1e-6f);
+    CHECK(std::fabs(e.state.fxStored[(int)Fx::Filter][1] - 0.4f) < 1e-6f);
+}
+
+// Off, and every effect at its neutral setting, pass the raw equation.
+static void testFxDry() {
+    for (Fx f : {Fx::Crush, Fx::Xmod, Fx::Delay}) {
+        Engine e, dry;
+        e.init(48000), dry.init(48000);
+        e.state.fx = f, dry.state.fx = Fx::Off;
+        e.in.fxTime = 0.f;
+        bool same = true;
+        for (int i = 0; i < 20000; i++) {
+            float a, b, c, d;
+            e.process(a, b), dry.process(c, d);
+            same = same && a == c && b == d;
+        }
+        CHECK(same);
+    }
+}
+
+static void testFilterAndGate() {
+    Engine e;
+    e.init(48000);
+    e.in.knob[K_PITCH] = 1.f;
+    e.state.fx = Fx::Filter;
+    e.in.fxTime = 1.f;
+    // Roughness (sample-to-sample steps) falls as the filter closes.
+    auto rough = [&e]() {
+        double sum = 0;
+        float a, b, last = 0;
+        run(e, 9600);
+        for (int i = 0; i < 48000; i++) e.process(a, b), sum += (double)std::fabs(a - last), last = a;
+        return sum;
+    };
+    const double open = rough();
+    e.in.fxTime = 0.3f;
+    CHECK(rough() < 0.2 * open);
+
+    Engine g;
+    g.init(48000);
+    g.state.fx = Fx::Gate;
+    g.in.fxTime = 0.3f, g.in.fxAmount = 0.f;
+    run(g, 48000);
+    CHECK(rmsA(g, 4800) < 0.001f);    // closed
+    g.in.reset = true;                // plucked: sounds, then dies away
+    CHECK(rmsA(g, 2400) > 0.05f);
+    g.in.reset = false;
+    run(g, 96000);
+    CHECK(rmsA(g, 4800) < 0.001f);
+    g.in.cvFx = 5.f;                  // 5 V on AMOUNT = fully open
+    run(g, 4800);
+    CHECK(rmsA(g, 48000) > 0.1f);
+    g.in.fxTime = 0.f, g.in.cvFx = 0.f;   // VCA: closes at once, RESET doesn't pluck it
+    run(g, 2400);
+    g.in.reset = true;
+    CHECK(rmsA(g, 4800) < 0.001f);
+}
+
+// Everything on at once, at the extremes and with CV swept.
+static void testFxChain() {
+    for (float t : {0.f, 0.5f, 1.f})
+        for (float amt : {0.f, 0.5f, 1.f})
+            for (int eq = 0; eq < kNumEquations; eq += 3) {
+                Engine e;
+                e.init(40000);
+                e.state.fxHeld = (1 << kNumFx) - 2;
+                for (auto& s : e.state.fxStored) s[0] = t, s[1] = amt;
+                e.in.fxTime = t, e.in.fxAmount = amt;
+                e.in.knob[K_ALGO] = ((float)eq + 0.5f) / kNumEquations;
+                e.in.knob[K_PITCH] = 1.f;
+                for (int i = 0; i < 40; i++) {
+                    e.in.cvTime = i % 2 ? 10.f : -10.f, e.in.reset = i % 5 == 0;
+                    e.state.fx = (Fx)(i % kNumFx);
+                    run(e, 500);
+                }
+            }
+}
+
 int main() {
     testEquationsSafe();
     testEquationsMove();
@@ -188,6 +330,11 @@ int main() {
     testDelayTime();
     testClockedDelay();
     testFxAll();
+    testFxButton();
+    testFxPickup();
+    testFxDry();
+    testFilterAndGate();
+    testFxChain();
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return 1;

@@ -34,11 +34,12 @@ namespace {
 
 constexpr float kSampleRate = 40000.f;
 constexpr unsigned kPeriodUs = 25;
+constexpr int kFxCases = bb::kNumFx + 1;                      // each effect alone, then all at once
 constexpr int kModes = 5;                                     // Offset, Detune, Vars, Neighbour, free
-constexpr int kScenarios = 16 * static_cast<int>(bb::Fx::Count) * kModes;
+constexpr int kScenarios = 16 * kFxCases * kModes;
 constexpr uint32_t kScenarioMs = 100;
 const char *const kModeNames[kModes] = {"Offset", "Detune", "Vars", "Neighbour", "free"};
-const char *const kFxNames[3] = {"DLY", "XOR", "BIT"};
+const char *const kFxNames[kFxCases] = {"OFF", "BIT", "XOR", "FLT", "DLY", "LPG", "ALL"};
 
 // Core 0 -> core 1: the scenario (inputs + state) through a sequence lock, and its number.
 std::atomic<uint32_t> g_seq{0};
@@ -129,7 +130,7 @@ float pick() {  // extremes half the time, else anywhere
 }
 
 void publish(int scn, int pass) {
-    const int eq = scn % 16, fx = (scn / 16) % 3, mode = scn / 48;
+    const int eq = scn % 16, fx = (scn / 16) % kFxCases, mode = scn / (16 * kFxCases);
     bb::Inputs in;
     in.knob[bb::K_ALGO] = (eq + 0.5f) / 16.f;
     in.knob[bb::K_A] = pick(), in.knob[bb::K_B] = pick(), in.knob[bb::K_C] = pick();
@@ -141,7 +142,9 @@ void publish(int scn, int pass) {
     bb::State st;
     st.linked = mode < 4;
     st.spread = static_cast<bb::Spread>(mode < 4 ? mode : 0);
-    st.fx = static_cast<bb::Fx>(fx);
+    st.fx = fx < bb::kNumFx ? static_cast<bb::Fx>(fx) : bb::Fx::Delay;
+    st.fxHeld = fx < bb::kNumFx ? 0 : (1u << bb::kNumFx) - 2;
+    for (int f = 1; f < bb::kNumFx; ++f) st.fxStored[f][0] = pick(), st.fxStored[f][1] = 1.f;
     st.editB = false;
     for (int c = 0; c < 2; ++c) {                               // free mode: each channel its own settings
         st.stored[c][bb::K_ALGO] = c ? ((eq + 7) % 16 + 0.5f) / 16.f : in.knob[bb::K_ALGO];
@@ -156,7 +159,7 @@ void publish(int scn, int pass) {
 }
 
 void name(int scn, char *buf, size_t len) {
-    snprintf(buf, len, "eq %2d %s %-9s", scn % 16 + 1, kFxNames[(scn / 16) % 3], kModeNames[scn / 48]);
+    snprintf(buf, len, "eq %2d %s %-9s", scn % 16 + 1, kFxNames[(scn / 16) % kFxCases], kModeNames[scn / (16 * kFxCases)]);
 }
 
 }  // namespace
@@ -211,7 +214,7 @@ int main() {
         sleep_ms(5);
 
         // Worst five scenarios, average load.
-        int order[kScenarios];
+        static int order[kScenarios];
         for (int i = 0; i < kScenarios; ++i) order[i] = i;
         std::partial_sort(order, order + 5, order + kScenarios,
                           [](int a, int b) { return g_maxCyc[a] > g_maxCyc[b]; });

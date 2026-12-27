@@ -9,6 +9,16 @@ namespace {
 float clamp01(float x) { return std::min(1.f, std::max(0.f, x)); }
 uint8_t toByte(float x) { return (uint8_t)std::lround(std::min(1.f, std::max(-1.f, x)) * 127.f + 128.f); }
 float fromByte(uint8_t s) { return ((int)s - 128) / 128.f; }
+uint8_t nearestByte(float x) { return (uint8_t)std::min(255L, std::max(0L, std::lround(x * 128.f) + 128L)); }   // undoes fromByte
+// Straight up to 0.7, then rounds off towards 1.
+float softClip(float x) {
+    const float a = std::fabs(x);
+    if (a <= 0.7f) return x;
+    const float u = (a - 0.7f) / 0.3f;
+    return std::copysign(0.7f + 0.3f * u / (1.f + u), x);
+}
+constexpr float kPi = 3.14159265f;
+constexpr float kVcaBelow = 0.02f;   // gate TIME under this: a plain VCA
 
 // Cross-mod operators: logic and arithmetic between the two channels' 8-bit samples.
 uint8_t xmod(int op, uint8_t x, uint8_t y) {
@@ -35,7 +45,10 @@ void Engine::init(float sampleRate) {
         d.w = 0;
         d.time = 0.25f;
         d.lp = 0.f;
+        d.filled = 0;
     }
+    gateAttack_ = 1.f - std::exp(-1.f / (0.001f * fs_));    // 1 ms
+    dcK_ = 1.f - std::exp(-2.f * kPi * 8.f / fs_);
     slew_ = 1.f - std::exp(-1.f / (0.06f * fs_));           // ~60 ms: turning TIME warps the pitch like tape
     lpK_ = 1.f - std::exp(-2.f * 3.14159265f * 3500.f / fs_);   // darkens each repeat
     countdown_ = 0;
@@ -110,13 +123,75 @@ void Engine::updateControls() {
     }
     for (int k = 0; k < K_CHANNEL_COUNT; k++) lastRaw_[k] = raw[k];
 
-    fxAmount_ = clamp01(in.fxAmount + in.cvFx / 10.f);
-    fxTime_ = clamp01(in.fxTime + in.cvTime / 10.f);
+    fxButton(in.fxButton);
+    updateFx();
+}
+
+// Tap (acts on release) = next effect, hold = keep on / release.
+void Engine::fxButton(bool down) {
+    const float dt = kControlEvery / fs_;
+    fxClock_ += dt;
+    if (fxClock_ > 1000.f) fxClock_ -= 990.f;   // whole seconds: the wink keeps its beat
+    if (down) {
+        if (!fxWasDown_) fxDownTime_ = 0.f, fxHoldFired_ = false;
+        fxDownTime_ += dt;
+        if (!fxHoldFired_ && fxDownTime_ >= kFxHoldSeconds) {
+            fxHoldFired_ = true;
+            holdFx();
+        }
+    } else if (fxWasDown_ && !fxHoldFired_) {
+        pressFx();
+    }
+    fxWasDown_ = down;
+}
+
+// TIME and AMOUNT for every effect: the selected one follows the knobs and CVs, the kept ones use their stored
+// values.
+void Engine::updateFx() {
+    const float raw[2] = {in.fxTime, in.fxAmount};
+    float* sel = state.fxStored[(int)state.fx];
+    for (int k = 0; k < 2; k++) {
+        if (!fxPicked_[k])
+            fxPicked_[k] = std::fabs(raw[k] - sel[k]) < 0.02f || (lastFxRaw_[k] - sel[k]) * (raw[k] - sel[k]) <= 0.f;
+        if (fxPicked_[k] && state.fx != Fx::Off) sel[k] = raw[k];
+        lastFxRaw_[k] = raw[k];
+    }
+    for (int f = 1; f < kNumFx; f++) {
+        const bool cv = f == (int)state.fx;
+        // The gate's level CV is scaled for envelopes: 5 V opens it fully.
+        const float amountPerVolt = f == (int)Fx::Gate ? 0.2f : 0.1f;
+        fxTime_[f] = clamp01(state.fxStored[f][0] + (cv ? in.cvTime * 0.1f : 0.f));
+        fxAmount_[f] = clamp01(state.fxStored[f][1] + (cv ? in.cvFx * amountPerVolt : 0.f));
+    }
+
+    const float delayTime = fxTime_[(int)Fx::Delay];
     if (clockPeriod_ > 0) {
-        const int i = std::min(kNumDivisions - 1, (int)(fxTime_ * kNumDivisions));
+        const int i = std::min(kNumDivisions - 1, (int)(delayTime * kNumDivisions));
         delayTarget_ = std::min(kMaxDelaySeconds, clockPeriod_ / fs_ * kDivisions[i]);
     } else {
-        delayTarget_ = 0.01f * std::pow(200.f, fxTime_);   // 10 ms .. 2 s
+        delayTarget_ = 0.01f * std::pow(200.f, delayTime);   // 10 ms .. 2 s
+    }
+    const bool delayOn = fxActive(Fx::Delay);
+    if (delayOn && !delayWasOn_)
+        for (auto& d : delay_) d.filled = 0, d.lp = 0.f;
+    delayWasOn_ = delayOn;
+
+    if (fxActive(Fx::Filter)) {   // TIME = cutoff, 30 Hz .. 16 kHz; AMOUNT = resonance
+        const float amt = fxAmount_[(int)Fx::Filter];
+        cutoff_ += (fxTime_[(int)Fx::Filter] - cutoff_) * std::min(1.f, kControlEvery / (0.004f * fs_));   // ~4 ms
+        const float fc = std::min(0.45f * fs_, 30.f * std::exp2(cutoff_ * 9.06f));
+        fltG_ = std::tan(kPi * fc / fs_);
+        fltK_ = 1.4f - 1.32f * amt;             // Q 0.7 .. 12
+        fltA_ = 1.f / (1.f + fltG_ * (fltG_ + fltK_));
+    }
+    if (fxActive(Fx::Gate)) {     // TIME = decay, 20 ms .. 4 s (fully down: a plain VCA); AMOUNT = how far open
+        const float time = fxTime_[(int)Fx::Gate];
+        gateVca_ = time < kVcaBelow;
+        gateDecay_ = 1.f - std::exp(-1.f / (0.02f * std::pow(200.f, time) * 0.33f * fs_));
+        // The filter closes with the level: 40 Hz .. 16 kHz.
+        gateK_ = 1.f - std::exp(-2.f * kPi * std::min(0.45f * fs_, 40.f * std::exp2(gateEnv_ * 8.64f)) / fs_);
+    } else {
+        gateEnv_ = 0.f, gateStruck_ = false;
     }
 }
 
@@ -126,20 +201,22 @@ float Engine::delayProcess(Delay& d, float x, float target, float amount) {
     const float pos = std::min((float)(len - 2), std::max(1.f, d.time * fs_));
     const size_t i0 = (size_t)pos;
     const float fr = pos - (float)i0;
-    const float s0 = fromByte(d.buf[(d.w + len - i0) % len]);
-    const float s1 = fromByte(d.buf[(d.w + len - i0 - 1) % len]);
+    const float s0 = i0 <= d.filled ? fromByte(d.buf[(d.w + len - i0) % len]) : 0.f;
+    const float s1 = i0 + 1 <= d.filled ? fromByte(d.buf[(d.w + len - i0 - 1) % len]) : 0.f;
     const float y = s0 + (s1 - s0) * fr;
     const float fb = 0.85f * amount;
     const float mix = 0.5f * std::min(1.f, 2.f * amount);
     d.lp += (y - d.lp) * lpK_;
     d.buf[d.w] = toByte(x + d.lp * fb);   // 8-bit buffer: the repeats get grainier as they recirculate
     d.w = (uint32_t)((d.w + 1) % len);
+    if (d.filled < len) ++d.filled;
     return x * (1.f - mix) + y * mix;
 }
 
 void Engine::process(float& outA, float& outB) {
     if (in.reset && !lastReset_) {
         for (auto& c : ch_) c.t = 0, c.frac = 0.f;
+        gateStruck_ = true;   // plucks the low pass gate, if it's on
     }
     lastReset_ = in.reset;
     if (in.clock && !lastClock_) {
@@ -170,29 +247,54 @@ void Engine::process(float& outA, float& outB) {
     }
     for (auto& c : ch_) c.sample = kEquations[c.eq].fn(c.t, c.a, c.b, c.c);
 
-    uint8_t s[2] = {ch_[0].sample, ch_[1].sample};
-    float y[2];
-    switch (state.fx) {
-        case Fx::Xmod: {   // FX TIME picks the operator, AMOUNT crossfades into it
-            const int op = std::min(kXmodOps - 1, (int)(fxTime_ * kXmodOps));
-            const uint8_t m[2] = {xmod(op, s[0], s[1]), xmod(op, s[1], s[0])};
-            for (int i = 0; i < 2; i++) y[i] = fromByte(s[i]) + (fromByte(m[i]) - fromByte(s[i])) * fxAmount_;
-            break;
-        }
-        case Fx::Crush: {  // FX TIME = sample-and-hold (1..32 samples), AMOUNT = bits (8 .. 1)
-            const uint32_t hold = 1 + (uint32_t)(fxTime_ * fxTime_ * 31.f);
-            const int bits = 8 - (int)(fxAmount_ * 7.99f);
-            const uint8_t mask = (uint8_t)(0xFF << (8 - bits));
-            if (crushCount_++ % hold == 0)
-                for (int i = 0; i < 2; i++) crushHeld_[i] = s[i] & mask;
-            for (int i = 0; i < 2; i++) y[i] = fromByte(crushHeld_[i]);
-            break;
-        }
-        case Fx::Delay:
-        default:
-            for (int i = 0; i < 2; i++) y[i] = delayProcess(delay_[i], fromByte(s[i]), delayTarget_, fxAmount_);
-            break;
+    // The chain, always in this order: cross-mod, bitcrush, filter, gate, delay (last, so echoes ring on after
+    // the gate closes).
+    const uint8_t s[2] = {ch_[0].sample, ch_[1].sample};
+    float y[2] = {fromByte(s[0]), fromByte(s[1])};
+    if (fxActive(Fx::Xmod)) {    // TIME picks the operator, AMOUNT crossfades into it
+        const int op = std::min(kXmodOps - 1, (int)(fxTime_[(int)Fx::Xmod] * kXmodOps));
+        const float amt = fxAmount_[(int)Fx::Xmod];
+        for (int i = 0; i < 2; i++) y[i] += (fromByte(xmod(op, s[i], s[1 - i])) - y[i]) * amt;
     }
+    if (fxActive(Fx::Crush)) {   // TIME = sample-and-hold (1..32 samples), AMOUNT = bits (8 .. 1)
+        const float time = fxTime_[(int)Fx::Crush];
+        const uint32_t hold = 1 + (uint32_t)(time * time * 31.f);
+        const int bits = 8 - (int)(fxAmount_[(int)Fx::Crush] * 7.99f);
+        const uint8_t mask = (uint8_t)(0xFF << (8 - bits));
+        if (crushCount_++ % hold == 0)
+            for (int i = 0; i < 2; i++) crushHeld_[i] = fromByte(nearestByte(y[i]) & mask);
+        for (int i = 0; i < 2; i++) y[i] = crushHeld_[i];
+    }
+    if (fxActive(Fx::Filter)) {
+        const float drive = 1.f - 0.4f * fxAmount_[(int)Fx::Filter];   // room for the resonant peak
+        for (int i = 0; i < 2; i++) {
+            const float v3 = y[i] * drive - svf2_[i];
+            const float v1 = fltA_ * (svf1_[i] + fltG_ * v3);
+            const float v2 = svf2_[i] + fltG_ * v1;
+            svf1_[i] = 2.f * v1 - svf1_[i];
+            svf2_[i] = 2.f * v2 - svf2_[i];
+            y[i] = softClip(v2);
+        }
+    }
+    if (fxActive(Fx::Gate)) {
+        const float open = fxAmount_[(int)Fx::Gate];
+        if (gateVca_) gateStruck_ = false;
+        const float target = gateStruck_ ? 1.f : open;
+        gateEnv_ += (target - gateEnv_) * (gateVca_ || target > gateEnv_ ? gateAttack_ : gateDecay_);
+        if (gateStruck_ && gateEnv_ > 0.95f) gateStruck_ = false;
+        for (int i = 0; i < 2; i++) {
+            gateDc_[i] += (y[i] - gateDc_[i]) * dcK_;   // bytebeat carries DC: gating it would thump
+            float x = y[i] - gateDc_[i];
+            if (!gateVca_) {
+                gateLp1_[i] += (x - gateLp1_[i]) * gateK_;
+                gateLp2_[i] += (gateLp1_[i] - gateLp2_[i]) * gateK_;
+                x = gateLp2_[i];
+            }
+            y[i] = std::min(1.f, std::max(-1.f, x * gateEnv_));
+        }
+    }
+    if (fxActive(Fx::Delay))
+        for (int i = 0; i < 2; i++) y[i] = delayProcess(delay_[i], y[i], delayTarget_, fxAmount_[(int)Fx::Delay]);
     outA = y[0];
     outB = y[1];
 }
@@ -213,7 +315,22 @@ void Engine::pressEdit() {
     for (int k = 0; k < K_CHANNEL_COUNT; k++) picked_[k] = false, lastRaw_[k] = in.knob[k];
 }
 
-void Engine::pressFx() { state.fx = (Fx)(((int)state.fx + 1) % (int)Fx::Count); }
+void Engine::pressFx() {
+    state.fx = (Fx)(((int)state.fx + 1) % kNumFx);
+    // An effect that was kept on waits for the knobs to pass its settings; any other follows them at once.
+    const bool kept = (state.fxHeld >> (int)state.fx) & 1;
+    fxPicked_[0] = fxPicked_[1] = !kept;
+    lastFxRaw_[0] = in.fxTime, lastFxRaw_[1] = in.fxAmount;
+    fxClock_ = 0.2f;   // past the wink, so the new number shows straight away
+    fxCleared_ = false;
+}
+
+void Engine::holdFx() {
+    fxCleared_ = state.fx == Fx::Off;
+    if (fxCleared_) state.fxHeld = 0;
+    else state.fxHeld ^= (uint8_t)(1u << (int)state.fx);
+    fxClock_ = 0.f;    // both ways the lights go out for a moment: heard you
+}
 
 Lights Engine::lights() const {
     Lights l;
@@ -221,7 +338,16 @@ Lights Engine::lights() const {
     l.algo = (uint8_t)ch_[(!state.linked && state.editB) ? 1 : 0].eq;
     l.editA = state.linked || !state.editB;
     l.editB = state.linked || state.editB;
-    l.fx = state.fx;
+    const bool kept = (state.fxHeld >> (int)state.fx) & 1;
+    const float phase = std::fmod(fxClock_, 1.f);
+    l.fxBits = (uint8_t)state.fx;
+    if (state.fx == Fx::Off) {
+        if (fxCleared_ && fxClock_ < 0.3f) l.fxBits = 7;
+    } else if (kept && !(fxPicked_[0] && fxPicked_[1])) {
+        if (std::fmod(fxClock_, 0.25f) > 0.125f) l.fxBits = 0;
+    } else if (kept ? phase < 0.12f : fxClock_ < 0.12f) {
+        l.fxBits = 0;
+    }
     for (bool p : picked_) l.pickupPending |= !p;
     l.pickupPending &= !state.linked;
     return l;

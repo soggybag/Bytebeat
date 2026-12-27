@@ -11,6 +11,7 @@
 //   A/B held 1 s, FREE CV target: both channels <-> A only (STATUS flashes green = both, red = A only)
 //   LINK at power-up   DC removal on / off (STATUS flashes green = on, red = off)
 //   FX at power-up     calibration
+// FX itself (tap = next effect, hold = keep it on) is handled in the engine, blinking lights included.
 
 #include <algorithm>
 #include <atomic>
@@ -45,7 +46,7 @@ std::atomic<uint32_t> g_inSeq{0};
 bb::Inputs g_in;
 
 // Core 0 -> core 1: events, as counters (core 1 acts on each increment).
-std::atomic<uint32_t> g_evFx{0}, g_evLink{0}, g_evEdit{0}, g_evSpread{0}, g_evCvTarget{0};
+std::atomic<uint32_t> g_evLink{0}, g_evEdit{0}, g_evSpread{0}, g_evCvTarget{0};
 std::atomic<bool> g_dcBlock{true};
 
 // Core 1 -> core 0: lights (packed) and a copy of the engine state for saving.
@@ -55,7 +56,7 @@ bb::State g_stateCopy;
 std::atomic<uint32_t> g_late{0};
 
 uint32_t packLights(const bb::Lights &l) {
-    return l.algo | (l.linked << 8) | (l.editA << 9) | (l.editB << 10) | (static_cast<uint32_t>(l.fx) << 11) |
+    return l.algo | (l.linked << 8) | (l.editA << 9) | (l.editB << 10) | (static_cast<uint32_t>(l.fxBits) << 11) |
            (l.pickupPending << 14);
 }
 
@@ -64,7 +65,7 @@ bb::Engine g_engine;  // owned by core 1 once it starts
 
 void core1_audio() {
     bb::Engine &e = g_engine;
-    uint32_t seenFx = g_evFx, seenLink = g_evLink, seenEdit = g_evEdit, seenSpread = g_evSpread,
+    uint32_t seenLink = g_evLink, seenEdit = g_evEdit, seenSpread = g_evSpread,
              seenCvTarget = g_evCvTarget;
     const float dcK = std::exp(-2.f * 3.14159265f * 8.f / kSampleRate);  // 8 Hz high-pass, as VCV's DC removal
     float dcX[2] = {}, dcY[2] = {};
@@ -83,7 +84,6 @@ void core1_audio() {
                 std::atomic_thread_fence(std::memory_order_acquire);
                 if (g_inSeq.load(std::memory_order_relaxed) == s0) break;
             }
-            for (; seenFx != g_evFx; ++seenFx) e.pressFx();
             for (; seenLink != g_evLink; ++seenLink) e.pressLink();
             for (; seenEdit != g_evEdit; ++seenEdit) e.pressEdit();
             for (; seenSpread != g_evSpread; ++seenSpread)
@@ -166,8 +166,12 @@ bb::State readStateCopy() {
 
 // Saved-state comparison: stored knob values within 1 % count as unchanged (no save for every knob wobble).
 bool sameState(const bb::State &a, const bb::State &b) {
-    if (a.linked != b.linked || a.editB != b.editB || a.spread != b.spread || a.fx != b.fx || a.cvTarget != b.cvTarget)
+    if (a.linked != b.linked || a.editB != b.editB || a.spread != b.spread || a.fx != b.fx || a.cvTarget != b.cvTarget ||
+        a.fxHeld != b.fxHeld)
         return false;
+    for (int f = 1; f < bb::kNumFx; ++f)  // only effects kept on: the others just follow the knobs
+        for (int k = 0; k < 2; ++k)
+            if (((a.fxHeld >> f) & 1) && std::fabs(a.fxStored[f][k] - b.fxStored[f][k]) > 0.01f) return false;
     for (int c = 0; c < 2; ++c)
         for (int k = 0; k < bb::K_CHANNEL_COUNT; ++k)
             if (std::fabs(a.stored[c][k] - b.stored[c][k]) > 0.01f) return false;
@@ -297,6 +301,7 @@ int main() {
         g_in.knob[bb::K_C] = v.knob[pins::muxA::kC];
         g_in.knob[bb::K_PITCH] = v.knob[pins::muxA::kPitch];
         g_in.spread = v.knob[pins::muxA::kSpread];
+        g_in.fxButton = controls::fx().down;
         g_in.fxTime = v.knob[pins::muxA::kTime];
         g_in.fxAmount = v.knob[pins::muxA::kAmount];
         g_in.cvAlgo = v.cv[pins::muxB::kAlgo];
@@ -312,7 +317,6 @@ int main() {
         // Buttons.
         const uint32_t lights = g_lights.load(std::memory_order_relaxed);
         const bool linked = lights & (1u << 8);
-        if (controls::fx().pressed) g_evFx.fetch_add(1);
         if (controls::link().pressed) g_evLink.fetch_add(1);
         const controls::Button &ab = controls::edit();
         if (linked) {
@@ -340,7 +344,7 @@ int main() {
             showAlgo(lights & 0xFF);
         }
         const int fx = (lights >> 11) & 7;
-        for (int i = 0; i < 3; ++i) gpio_put(kFxLeds[i], i == fx);
+        for (int i = 0; i < 3; ++i) gpio_put(kFxLeds[i], (fx >> (2 - i)) & 1);  // DLY = 4, XOR = 2, BIT = 1
         // STATUS: green = editing A, red = editing B, amber = linked; blinks while a knob waits for pickup.
         const bool blinkOff = (lights & (1u << 14)) && ((now / 125) & 1);
         showStatus((lights & (1u << 9)) && !blinkOff, (lights & (1u << 10)) && !blinkOff);

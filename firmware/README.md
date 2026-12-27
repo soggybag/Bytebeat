@@ -40,7 +40,7 @@ The sound and the control logic are the shared engine in `dsp/`, the same code a
 - **Audio:** 40 kHz, both channels latched together by ~LDAC. The engine's ±1 becomes ±5 V; DC removal (8 Hz high-pass, as VCV's menu option) is on by default.
 - **Knobs:** smoothed, with a 0.3 % dead band so a resting knob doesn't jitter; ALGO has hysteresis so it never flickers between two equations. **CVs** are read every millisecond with light smoothing; PITCH is averaged more for V/oct.
 - **RESET / CLOCK** are read by the audio loop every sample.
-- **LEDs** as VCV: ALGO = equation number in binary, FX LEDs = effect, STATUS green = editing A, red = editing B, amber = linked, blinking while a knob waits for pickup.
+- **LEDs** as VCV: ALGO = equation number in binary, FX LEDs = effect in binary (see the main README), STATUS green = editing A, red = editing B, amber = linked, blinking while a knob waits for pickup.
 - **Saved in flash** (3 s after the last change): linked / free, which channel is edited, effect, SPREAD mode, CV target, the stored knob values in free mode, DC removal and the calibration. Flash writes don't interrupt the audio (core 1 never touches flash).
 
 ### Where VCV has a context menu

@@ -1,6 +1,6 @@
 // Renders stereo WAVs for listening outside VCV: `make render`.
 //   build/render/eqNN.wav   each equation, 4 s at mid settings, PITCH 8 kHz, SPREAD offset 0.3
-//   build/render/fx.wav     equation 0 through the delay, cross-mod and bitcrush, 4 s each
+//   build/render/fx.wav     equation 0 through each effect, 4 s each: delay, cross-mod, bitcrush, filter, gate
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -58,13 +58,15 @@ int main() {
     e.in.knob[bytebeat::K_PITCH] = 5.f / 7.f;
     std::vector<float> lr;
     DcBlock dl, dr;
-    const bytebeat::Fx fx[] = {bytebeat::Fx::Delay, bytebeat::Fx::Xmod, bytebeat::Fx::Crush};
+    const bytebeat::Fx fx[] = {bytebeat::Fx::Delay, bytebeat::Fx::Xmod, bytebeat::Fx::Crush,
+                               bytebeat::Fx::Filter, bytebeat::Fx::Gate};
     for (auto f : fx) {
         e.state.fx = f;
         for (int i = 0; i < 4 * sr; i++) {
             const float ramp = (float)i / (4 * sr);
+            if (f == bytebeat::Fx::Gate) e.in.reset = i % (sr / 4) < 100;   // plucked four times a second
             e.in.fxTime = f == bytebeat::Fx::Delay ? 0.55f : ramp;
-            e.in.fxAmount = f == bytebeat::Fx::Delay ? 0.6f : 0.8f;
+            e.in.fxAmount = f == bytebeat::Fx::Delay ? 0.6f : f == bytebeat::Fx::Gate ? 0.f : 0.8f;
             float a, b;
             e.process(a, b);
             lr.push_back(dl(a)), lr.push_back(dr(b));
