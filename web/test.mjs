@@ -2,7 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
-import { ORIGINALS, GLITCHSTORM } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED } from './sets.js';
+import { PATTERNS, parsePattern } from './patterns.js';
 import { toHash, fromHash } from './share.js';
 import { deflateSync } from 'node:zlib';
 
@@ -33,6 +34,50 @@ for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
   console.log(s.name, 'load, % of the limit:', s.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
 }
 
+// The set with patterns, on the module's side.
+{
+  check(checkSet(MIXED).eqs.length === 16, 'mixed set');
+  writeFileSync('build/web-test/mixed.uf2', makeUf2(makeImage(MIXED)));
+  const prog = tool('build/web-test/mixed.uf2');
+  MIXED.eqs.forEach((e, k) => check(jsSum(e) === prog[k], `${e.name}: the preview differs from the module`));
+  console.log(MIXED.name, 'load, % of the limit:', MIXED.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
+}
+
+// Patterns against what they mean, worked out here another way: [start, length (steps), note or level] for each event.
+const val = (src, t, a = 0, b = 0, c = 0) => { const p = compile(src); return run(p, makeRegs(p), t, a, b, c); };
+const events = [
+  ['c3 e3 g3 c4', 4, [[0, 1, 36], [1, 1, 40], [2, 1, 43], [3, 1, 48]]],
+  ['c3 [e3 g3] ~ bb2', 4, [[0, 1, 36], [1, .5, 40], [1.5, .5, 43], [3, 1, 34]]],
+  ['c [d e f] | g a#5', 4, [[0, 1, 36], [1, 1 / 3, 38], [4 / 3, 1 / 3, 40], [5 / 3, 1 / 3, 41], [2, 1, 43], [3, 1, 70]]],
+  ['g*2 c0 b8 ~', 4, [[0, .5, 43], [.5, .5, 43], [1, 1, 0], [2, 1, 107]]],
+  ['[c3 [d3 e3]] [~ f#4]', 2, [[0, .5, 36], [.5, .25, 38], [.75, .25, 40], [1.5, .5, 54]]],
+];
+for (const [text, steps, list] of events)
+  for (const [clock, a] of [['t >> 11', 0], ['t >> a', 9]]) {
+    const bits = a || 11, pt = compile(`tune("${text}", ${clock})`), pb = compile(`beat("${text}", ${clock})`), pp = compile(`play("${text}", ${clock})`);
+    const rt = makeRegs(pt), rb = makeRegs(pb), rp = makeRegs(pp);
+    for (let t = 0; t < 3 * steps << bits; t += 5) {
+      const pos = (t / 2 ** bits) % steps, e = list.find(([at, len]) => pos >= at - 1e-9 && pos < at + len - 1e-9);
+      const ramp = run(pt, rt, t, a, 0, 0), level = run(pb, rb, t, a, 0, 0);
+      const wantLevel = e ? 255 * (1 - (pos - e[0]) / e[1]) : 0;
+      let bad = Math.abs(level - wantLevel) > 2.5;
+      if (e) {   // the ramp: t * 4 at c3, 12 equal semitones, within 6 cents
+        const m = 4 * 2 ** ((e[2] - 36) / 12), near = [-1, 1].map((x) => t * m * 2 ** (x * 6 / 1200));
+        bad ||= Math.floor(near[1]) - Math.floor(near[0]) < 200 && ![0, 1, 2].some((x) => ((ramp - Math.floor(near[0]) + x) & 255) <= Math.floor(near[1]) - Math.floor(near[0]) + 2 * x);
+      }
+      bad ||= run(pp, rp, t, a, 0, 0) !== 128 + (((ramp - 128) * level) >> 8);
+      if (bad) { check(false, `pattern "${text}" with ${clock} at step ${pos}: ${ramp} ${level}, wanted ${e} ${wantLevel}`); break; }
+    }
+  }
+for (let h = 0; h <= 9; ++h) for (let n = 1; n <= 9; ++n) for (let s = 0; s < 20; ++s) {
+  const want = ((s % n) * h) % n < h ? 255 : 0;
+  if (val(`euclid(${h}, ${n}, t >> 11)`, s << 11) !== want || val('euclid(b, c, t >> a)', s << 11, 11, h, n) !== want) check(false, `euclid(${h}, ${n}) at ${s}`);
+}
+check([0, 1, 2, 3, 4, 5, 6, 7].every((n) => val(`scale("c3 major", ${n})`, 1 << 6) === val(`tune("${'c3 d3 e3 f3 g3 a3 b3 c4'.split(' ')[n]}", t >> 9)`, 1 << 6)), 'scale');
+check(val('beat("x o", t >> 11)', 0) === 255 && Math.abs(val('beat("x o", t >> 11)', 2048) - 110) < 2, 'soft hits');
+check(val('tune = t * 3; tune + 1', 5) === 16 && Object.keys(PATTERNS).every((n) => val(`${n} = t; ${n}`, 7) === 7), 'old names still work as names');
+check(parsePattern('x..x').cells.length === 4, 'hits without spaces');
+
 // Random equations, C++ against JavaScript: every operator and function.
 let seed = 7;
 const rnd = (n) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) % n; };
@@ -48,13 +93,17 @@ const gen = (d) => {
     () => `${pick(['pent', 'tri', 'hash', 'ones', 'out'])}(${x()})`,
     () => `${pick(['vca', 'decay', 'gain', 'min', 'max'])}(${x()}, ${x()})`,
     () => `[1, 200, ${rnd(256)}][${x()}]`,
+    () => `tune("c3 [e3 g#4] ~ bb2", ${x()} >> ${rnd(14)})`,
+    () => `beat("${pick(['x..x', 'x [x o x] .', 'x...x..x.x..x...'])}", ${x()} >> ${pick(['a', '11'])})`,
+    () => `euclid(${x()}, ${x()}, ${x()} >> b)`,
+    () => `scale("minor", ${x()})`,
   ])();
 };
 for (let round = 0; round < 25; ++round) {
   const eqs = [];
   while (eqs.length < 16) {
     const src = `u = t * 3; u = ${gen(2)}; ${gen(4)}`;
-    try { compile(src); } catch (e) { if (!/Too m|too m/.test(e.message)) check(false, `${e.message}: ${src}`); continue; }
+    try { compile(src); } catch (e) { if (!/Too m|too m|too long|plain clock/.test(e.message)) check(false, `${e.message}: ${src}`); continue; }
     eqs.push({ name: `R${eqs.length}`, src, lo: [0, 0, 0], hi: [9, 30, 9] });
   }
   writeFileSync('build/web-test/random.bin', makeImage({ name: 'random', eqs }));
@@ -72,7 +121,9 @@ check(run(compile('"3636"[t] & 15'), makeRegs(compile('"3636"[t] & 15')), 5, 0, 
 // Mistakes are explained, and point at the place.
 for (const [src, at, why] of [['', 0, /Write an equation/], ['t +', 3, /too soon/], ['t * 1.5', 4, /whole numbers/], ['(t', 2, /Missing "\)"/], ['t)', 1, /too many/],
   ['foo & t', 0, /isn't defined/], ['sin(t)', 0, /no sin/], ['t t', 2, /missing here/], ['vca(t)', 0, /two values/], ['s = t', 5, /equation itself/],
-  ['t ? 1', 5, /":"/], ['[1, 300][t]', 4, /0 to 255/], ['t @ 2', 2, /isn't used/], ['t += 1', 3, /in full/], ['constructor(t)', 0, /no constructor/], ['tri = 4; t', 0, /built-in/]]) {
+  ['t ? 1', 5, /":"/], ['[1, 300][t]', 4, /0 to 255/], ['t @ 2', 2, /isn't used/], ['t += 1', 3, /in full/], ['constructor(t)', 0, /no constructor/], ['tri = 4; t', 0, /built-in/], ['tune("c3 h", t >> 11)', 9, /isn't used in patterns/], ['tune("c3 [e3", t >> 11)', 9, /Missing "\]"/],
+  ['p = "c3 q"; tune(p, t >> 9)', 8, /isn't used in patterns/], ['beat("x x", t / 3000)', 0, /plain clock/], ['tune("x x", t >> 11)', 0, /needs notes/], ['scale("c3 odd", t)', 0, /scales are/],
+  ['tune(t)', 5, /text in quotes/], ['p = "c3"; p', 10, /is a pattern/]]) {
   let e;
   try { compile(src); } catch (x) { e = x; }
   check(e && e.at === at && why.test(e.message), `error for "${src}": ${e && `${e.message} (at ${e.at})`}`);

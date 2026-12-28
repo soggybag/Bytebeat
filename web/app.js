@@ -1,6 +1,8 @@
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, checkSet, checkEquation, LIMITS } from './compiler.js';
 import { toHash, fromHash } from './share.js';
-import { ORIGINALS, GLITCHSTORM } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED } from './sets.js';
+
+const SETS = { o: ORIGINALS, g: GLITCHSTORM, m: MIXED };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -199,18 +201,18 @@ $('play').addEventListener('click', togglePlay);
 $('restart').addEventListener('click', () => { playT = 0; sendProgram(true); draw(); });
 $('src').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); togglePlay(); } });
 
-for (const s of [ORIGINALS, GLITCHSTORM])
-  $('replace').append(el('optgroup', { label: s.name }, ...s.eqs.map((e, k) => el('option', { value: `${s === ORIGINALS ? 'o' : 'g'}${k}`, textContent: e.name }))));
+for (const [key, s] of Object.entries(SETS))
+  $('replace').append(el('optgroup', { label: s.name }, ...s.eqs.map((e, k) => el('option', { value: `${key}${k}`, textContent: e.name }))));
 $('replace').addEventListener('change', () => {
   const v = $('replace').value;
   $('replace').value = '';
   if (!v) return;
   lastEdit = '';
-  edit('replace', () => { set.eqs[at] = clone((v[0] === 'o' ? ORIGINALS : GLITCHSTORM).eqs[+v.slice(1)]); });
+  edit('replace', () => { set.eqs[at] = clone(SETS[v[0]].eqs[+v.slice(1)]); });
   show();
 });
 $('startFrom').addEventListener('change', () => {
-  const s = { o: ORIGINALS, g: GLITCHSTORM }[$('startFrom').value];
+  const s = SETS[$('startFrom').value];
   $('startFrom').value = '';
   if (!s) return;
   lastEdit = '';
@@ -380,6 +382,11 @@ for (const [code, text] of [
   ['x ? y : z', 'y if x is true, otherwise z. Compare with < > <= >= == !=, and join with && and ||.'],
   ['[1, 5, 8][x]', 'Item x from a list, starting over after the last one.'],
   ['s = t >> 12;', 'Gives a value a name. The last line is the equation itself.'],
+  ['play("c3 e3 [g3 a3] ~", t >> 11)', 'Notes written as text, one per step of the clock. [ ] shares a step, ~ is a rest.'],
+  ['tune("c3 e3", t >> 11)', 'Just the notes, as a sawtooth to use in place of t * 4.'],
+  ['beat("x..x o...", t >> 11)', 'A rhythm, as a level for vca(): x is a hit, o a soft one, . a rest.'],
+  ['euclid(3, 8, t >> 11)', 'The same for 3 hits spread evenly over 8 steps. Knobs work here.'],
+  ['scale("c3 minor", n)', 'Note n of a scale, as a sawtooth.'],
   ['pent(n)', 'Note n of a pentatonic scale. Play it with t * pent(n) >> 3.'],
   ['tri(x)', 'A smooth triangle wave of x.'],
   ['decay(t, n)', 'Falls from 255 to 0 every 2^n steps: a plucked note.'],

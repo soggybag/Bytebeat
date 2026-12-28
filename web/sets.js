@@ -1,4 +1,5 @@
-// The module's two built-in sets as text, to start from. web/test.mjs checks every one against the C++ version.
+// Sets to start from. The module's two built-in ones as text (web/test.mjs checks each against the C++ version), and one
+// more that mixes in patterns.
 const set = (name, rows) => ({ name, eqs: rows.map(([n, lo, hi, src]) => ({ name: n, src, lo, hi })) });
 
 export const ORIGINALS = set('Originals', [
@@ -91,3 +92,51 @@ export const GLITCHSTORM = set('GlitchStorm', [
   ['GS 14', [0, 0, 3], [8, 12, 10], 't & 4 << a ? t >> b >> c : t >> 4 | (t & c << b ? t << 1 : t)'],
   ['GS 15', [0, 0, 3], [8, 12, 10], 't & 4 << a ? t >> b >> 3 : t >> c | (t & 3 << b ? t << 1 : t)'],
 ]);
+
+// Half bytebeat, half written notes and rhythms (patterns.js), several of them both at once. Only in the editor: the
+// module gets it as a custom set.
+const pick = (...names) => ORIGINALS.eqs.filter((e) => names.includes(e.name));
+const mixed = set('mixed', [
+  ['First tune', [9, 0, 0], [13, 8, 8], `// Notes as text. a = step length
+play("c3 e3 g3 c4 | b3 g3 e3 d3", t >> a)`],
+  ['Torn tune', [9, 4, 0], [13, 13, 8], `// The same idea, cut up by bytebeat. b = how fast
+s = t >> a;
+n = tune("c3 eb3 g3 [bb3 c4]", s);
+n & t >> b | n >> 1 & 128`],
+  ['Drum kit', [9, 0, 1], [12, 6, 7], `// Kick, snare and hats as text. b = hat level, c = snare sound
+s = t >> a;
+x = t & (1 << a) - 1;
+kick = vca(tri(2048 * x / (x + 500)), beat("x..x..x. x..x.xx.", s));
+snare = vca(hash(t >> c >> 1), beat("....x..o", s));
+hat = vca(hash(t), beat("x.xx", s));
+out(gain(kick, 6) + gain(snare, 4) + gain(hat, b))`],
+  ['Dorian', [9, 1, 1], [13, 11, 16], `// Bytebeat picks the notes, a scale keeps them in tune
+s = t >> a;
+n = scale("a2 dorian", (s * b ^ s >> 2) % c);
+vca(tri(n) / 2 + (n >> 1 & 127), decay(t, a))`],
+  ['Three hands', [9, 1, 5], [12, 7, 16], `// Three even rhythms of 3, 5 and b hits
+s = t >> a;
+x = vca(tune("c4", s), euclid(3, 8, s));
+y = vca(tri(tune("g3 bb3", s >> 3)), euclid(5, 16, s));
+z = vca(tune("c2", s) & 128 ? 255 : 0, euclid(b, c, s));
+out(gain(x, 2) + gain(y, 5) + gain(z, 2))`],
+  ['Acid', [9, 1, 1], [12, 12, 8], `// b = how far the filter-like sweep opens
+s = t >> a;
+p = "c2 c2 [c3 eb2] c2 g2 ~ [bb2 c3] f2";
+n = tune(p, s) & 255;
+e = beat(p, s);
+vca(tri(n * (c + (e * b >> 8))), 255 - n * e / 256)`],
+  ['Haunted', [10, 5, 6], [13, 12, 14], `// A slow tune against itself through xor
+s = t >> a;
+n = tune("a2 c3 e3 [d3 c3] g2 b2 d3 ~", s);
+n ^ n >> 1 & t >> b ^ n * 2 & t >> c`],
+  ['Band', [9, 1, 0], [12, 7, 6], `// A drum, a bass and a bytebeat lead. b = tune, c = lead level
+s = t >> a;
+x = t & (1 << a) - 1;
+kick = vca(tri(2048 * x / (x + 500)), beat("x..x..x.", s));
+snare = vca(hash(t), beat("....x..x", s));
+bass = play("c2 c2 eb2 g2", s >> 1);
+lead = vca(scale("c4 minor", (s * b ^ s >> 3) % 9), decay(t, a));
+out(gain(kick, 5) + gain(snare, 3) + gain(bass, 3) + gain(lead, c))`],
+]);
+export const MIXED = { name: 'Bytebeat + patterns', eqs: [...pick('Plucks', 'Bit count', 'Gray', 'Chords', 'Swarm', 'Talker', 'Whistlers', 'Arcade'), ...mixed.eqs] };

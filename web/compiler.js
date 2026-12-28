@@ -1,6 +1,8 @@
 // The equation language: text -> the small programs that dsp/include/bytebeat/program.h describes, the same
 // interpreter in JavaScript (for the preview), and the .uf2 file. No DOM here: node runs this too (web/test.mjs).
 
+import { PATTERNS, buildPattern, parsePattern, PatternError } from './patterns.js';
+
 export const LIMITS = { regs: 64, consts: 32, ops: 112, table: 64, vars: 4, cycles: 1150, name: 15, source: 2000 };
 const FLASH = 0x10100000, HEADER = 32, PROGRAM = 668, MAX_BYTES = 128 * 1024;
 
@@ -98,6 +100,12 @@ const LEVELS = [['||'], ['&&'], ['|'], ['^'], ['&'], ['==', '!=', '===', '!=='],
  * position of the problem. Repeated parts are worked out once, and constant parts not at all.
  */
 export function compile(src) {
+  try { return build(src, false); } catch (e) {
+    if (!e.listsFull) throw e;
+    try { return build(src, true); } catch { throw e; }   // on/off patterns as numbers: slower, but they leave the lists alone
+  }
+}
+function build(src, pack) {
   if (src.length > LIMITS.source) throw new EquationError(`An equation can be up to ${LIMITS.source} characters long.`, LIMITS.source);
   const toks = tokens(src);
   let i = 0;
@@ -128,6 +136,31 @@ export function compile(src) {
   const truth = (n) => (['<', '>', '<=', '>=', '==', '!='].includes(nodes[n].op) ? n : make('!=', n, num(0)));
 
   const env = new Map(['t', 'a', 'b', 'c'].map((n, k) => [n, node('var', [], k)]));
+
+  // tune("c3 e3", t >> 11) and friends: patterns.js turns them into ordinary nodes.
+  const texts = new Map();   // name = "c3 e3";
+  function pattern(tok) {
+    const kind = PATTERNS[tok.text], fine = `${tok.text}(${kind.text ? (tok.text === 'scale' ? '"c3 minor", t >> 11' : tok.text === 'beat' ? '"x..x", t >> 11' : '"c3 e3 g3", t >> 11') : '3, 8, t >> 11'})`;
+    let text, textTok = tok;
+    if (kind.text) {
+      const p = toks[i++];
+      if (p.kind === 'str') { text = p.text.slice(1, -1); textTok = p; }
+      else if (p.kind === 'name' && texts.has(p.text)) text = texts.get(p.text);
+      else fail(`${tok.text}() starts with text in quotes: ${fine}.`, p);
+      need(',', `Write it as ${fine}.`);
+    }
+    const args = [];
+    if (!is(')')) do args.push(expr()); while (take(','));
+    need(')', `Missing ")" after ${tok.text}(...`);
+    if (args.length !== kind.args) fail(`Write it as ${fine}.`, tok);
+    const table = (items, index) => { const c = constOf(index); return c !== undefined ? num(items[c % items.length]) : node('table', [index], items.join()); };
+    try {
+      return buildPattern(tok.text, text, args, { make, num, table, pack, constOf, t: env.get('t'), clockOf: (n) => (nodes[n].op === '>>' ? nodes[n].args : undefined), fail: (m) => fail(m, tok) });
+    } catch (e) {
+      if (!(e instanceof PatternError)) throw e;
+      throw textTok === tok ? new EquationError(e.message, tok.at, tok.text.length) : new EquationError(e.message, textTok.at + 1 + e.at, e.length);
+    }
+  }
 
   let depth = 0;
   function expr() {
@@ -180,6 +213,7 @@ export function compile(src) {
     if (tok.kind === 'str') return table([...tok.text.slice(1, -1)].map((ch) => ch.charCodeAt(0) & 255), tok);
     if (tok.kind === 'name') {
       if (is('(')) {
+        if (Object.hasOwn(PATTERNS, tok.text)) { ++i; return pattern(tok); }
         const n = Object.hasOwn(FUNCS, tok.text) ? FUNCS[tok.text] : 0;
         if (!n) fail(['sin', 'cos', 'tan'].includes(tok.text) ? `There is no ${tok.text}(). tri(x) is a smooth wave: a triangle.` : `There is no ${tok.text}() here.`, tok);
         ++i;
@@ -189,7 +223,7 @@ export function compile(src) {
         if (args.length !== n) fail(`${tok.text}() takes ${n === 1 ? 'one value' : 'two values'}, not ${args.length}.`, tok);
         return make(tok.text, ...args);
       }
-      if (!env.has(tok.text)) fail(Object.hasOwn(FUNCS, tok.text) ? `${tok.text} needs its value in brackets: ${tok.text}(...).` : `"${tok.text}" isn't defined. Use t, a, b, c, or give it a value first: ${tok.text} = ...;`, tok);
+      if (!env.has(tok.text)) fail(texts.has(tok.text) ? `${tok.text} is a pattern: use it in tune(), beat() or play().` : Object.hasOwn(PATTERNS, tok.text) ? `${tok.text} needs its pattern in brackets, for example ${tok.text}("...", t >> 11).` : Object.hasOwn(FUNCS, tok.text) ? `${tok.text} needs its value in brackets: ${tok.text}(...).` : `"${tok.text}" isn't defined. Use t, a, b, c, or give it a value first: ${tok.text} = ...;`, tok);
       return env.get(tok.text);
     }
     if (tok.text === '(') {
@@ -218,7 +252,11 @@ export function compile(src) {
       const name = toks[i];
       if (Object.hasOwn(FUNCS, name.text)) fail(`${name.text} is a built-in function: pick another name.`, name);
       i += 2;
-      env.set(name.text, expr());
+      if (peek().kind === 'str' && toks[i + 1].kind === 'op' && [';', ','].includes(toks[i + 1].text)) {
+        const p = toks[i++], text = p.text.slice(1, -1);
+        try { parsePattern(text); } catch (e) { if (!(e instanceof PatternError)) throw e; if (!/^\s*([a-g][#b]?[0-9]?\s+)?[a-z]{4,}\s*$/i.test(text)) throw new EquationError(e.message, p.at + 1 + e.at, e.length); }
+        texts.set(name.text, text); env.delete(name.text);
+      } else { env.set(name.text, expr()); texts.delete(name.text); }
       if (!take(';') && !take(',')) fail(peek().kind === 'end' ? 'After the last "name = value;" write the equation itself.' : 'Put a ";" between steps.', peek());
       continue;
     }
@@ -273,7 +311,7 @@ export function compile(src) {
     }
     reg.set(n, d);
   }
-  if (bytes.length > LIMITS.table) fail(`The lists are too long together: ${bytes.length} items, and the most is about ${LIMITS.table}.`, whole);
+  if (bytes.length > LIMITS.table) throw Object.assign(new EquationError(`The lists and patterns are too long together: ${bytes.length} items, and the most is about ${LIMITS.table}. Shorten one, or use the same one twice.`, 0, src.length), { listsFull: true });
   if (ops.length > LIMITS.ops || cycles > LIMITS.cycles) fail(`Too much work for the module: ${Math.round(100 * cycles / LIMITS.cycles)}% of the limit. Make it shorter.`, whole);
   return { ops, consts, table: bytes, tableAt, result: reg.get(result), cycles };
 }

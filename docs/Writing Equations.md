@@ -197,6 +197,85 @@ These are our own additions, not standard bytebeat. [Advanced: sharing with othe
 | `ones(n)` | How many bits of `n` are 1: a melody that repeats inside itself |
 | `gain(x, n)`, `out(sum)` | The mixer |
 
+## Notes and rhythms as text
+
+You can also write tunes and drum patterns out as text, and use them anywhere in an equation. They're ordinary parts, like `tri()` or `t >> 8`, so you can cut them up with `&` and `^`, or have bytebeat choose the notes. Each equation still has its own place on the ALGO knob, whichever way it's written.
+
+```c
+play("c3 e3 g3 c4 | b3 g3 e3 d3", t >> a)
+```
+
+[Hear it: Tune](https://soggybag.github.io/Bytebeat/#e=eJyLVgopzUtV0lEqyEms1IhRSjZWSDVWSDdWSDZRqFFIAjNTjRVSjGOUdBRKFOzsFBI1lXQsdQx0DHQMjXUsdCxiAWKFEJc)
+
+The text is the pattern. The second part is its clock, one step of the pattern for each count, so A sets the tempo here.
+
+| In a pattern | Means |
+|---|---|
+| `c3` `f#3` `eb4` | A note. Without a number it's in octave 3 |
+| `x` | A hit |
+| `o` | A soft hit |
+| `.` or `~` | A rest |
+| `[g3 a3]` | Notes that share one step |
+| `g3*4` | The same note four times in one step |
+| `"x..x \| x.x."` | A bar line: ignored, it only helps you read |
+
+There are five functions:
+
+| Write | Get |
+|---|---|
+| `play("c3 e3", t >> 11)` | Plucked notes, ready to hear |
+| `tune("c3 e3", t >> 11)` | Only the pitch: a sawtooth, to use where you would write `t * 4` |
+| `beat("x..x", t >> 11)` | Only the rhythm: a level that falls after each hit, to use in `vca()` |
+| `euclid(3, 8, t >> 11)` | A rhythm of 3 hits spread evenly over 8 steps. These can be knobs |
+| `scale("c3 minor", n)` | Note `n` of a scale, over three octaves |
+
+`c3` is the same pitch as `t * 4`, so tunes agree with plain multiples of `t`. The scales are major, minor, dorian, phrygian, lydian, mixolydian, harmonic, pentatonic, blues, whole and chromatic.
+
+**Cut a tune up with bytebeat.** Use `tune()` in place of `t * 4`, and everything you know about `&`, `|` and `^` still works:
+
+```c
+s = t >> a;
+tune("c3 eb3 g3 [bb3 c4]", s) & t >> b
+```
+
+[Hear it: Torn](https://soggybag.github.io/Bytebeat/#e=eJyLVgrJL8pT0lEqVrBVKFGws1NItI7JKynNS9WIUUo2VkhNMlZIN1aITkoyVkg2iY1R0lEo1lRQgyhNUtKx1DHRMdAxNAIhi1gATFcT6Q)
+
+**Let bytebeat write the tune.** The maths picks a number and the scale turns it into a note that fits:
+
+```c
+s = t >> a;
+n = scale("a2 dorian", (s * b ^ s >> 2) % c);
+vca(n, decay(t, a))
+```
+
+[Hear it: Dorian](https://soggybag.github.io/Bytebeat/#e=eJwdykEKgzAQBdCrfAaEpPzNZCEU0ZW3MApjdFEoU2ik0NuLvvWbZPx8X-ZCqehxYBhgXXZHj1rsvYcslrDdKQsRKh5YsaBeNUU0KLHL_isWnNj2Yv9wEBaj8ElloiaqUtv5BIq_HPU)
+
+**Play knobs as rhythm.** B is the number of hits and C the number of steps:
+
+```c
+s = t >> a;
+vca(tune("c3 c3 eb3 g3", s >> 3), euclid(b, c, s))
+```
+
+[Hear it: Euclid](https://soggybag.github.io/Bytebeat/#e=eJwdy8EKQEAUBdBfub3VTN3NeCGJna8wFjyTlGwG3y_254wy3Hbsq1AyOlzoe8xtPB-b3XWfyUUxhSnSotg0CpE_o55I_3QLYUT2XtgwsGQoWDNU0wuwOBg2)
+
+**Make a drum part.** Noise is a snare or a hat, depending on the pattern and level:
+
+```c
+s = t >> a;
+snare = vca(hash(t >> 1), beat("....x..o", s));
+hat = vca(hash(t), beat("x.xx", s));
+bass = play("c2 c2 [~ c3] eb2", s);
+out(gain(snare, 3) + gain(hat, 1) + gain(bass, 4))
+```
+
+[Hear it: Drums](https://soggybag.github.io/Bytebeat/#e=eJxVjsEKgzAQRH9lyCmhS9DYg0X01L8wHlaRptDGYmJJL_32ooVKjzPzZndacZ6XexAkAmpENA24sj54nkfUeA4sHQcntyRXhH7kKK3QWuuk9WQFIShVWe84_hV2NumUdq7nsL563PglrRgMBoP2jaHoMPbmy1XWT0uUF756uU0hFAoHbIbjSMh_cr1HOCol6EQZZZQbKqnsPjzwPkA)
+
+- Give a pattern a name to use it twice: `p = "c3 e3 g3";` and then `tune(p, s)` and `beat(p, s)`.
+- `beat()`, `play()`, `euclid()` and anything with `[ ]` or `*` need a plain clock, written as `t >> 11` or `t >> a`. `tune()` without those takes any number, even `s * b`.
+- There's room for about 64 items in all the lists and patterns of one equation. Short loops of different lengths sound longer than they are.
+- For a whole set of these, choose **Start again from**, then **Bytebeat + patterns**. Slots 0 to 7 are pure bytebeat, and 8 to 15 use patterns.
+
 ## Build one, step by step
 
 **1. A melody.** `s` counts the notes, four a second. `s * b` jumps through the scale, so B changes the tune.
@@ -339,6 +418,7 @@ To use one of your equations in another bytebeat player, swap each helper for it
 
 - Put brackets around each one when you swap it in, and around whatever you put in place of `x`, `n` or `level`.
 - The plain `vca`, `gain` and `out` need negative numbers, which equations here don't have. They're for other players only.
+- Patterns (`play`, `tune`, `beat`, `euclid` and `scale`) only work here.
 - `hash` and `ones` have no short plain version. For noise, many players have `random()`: try `random() * 255` in place of `hash(t)`.
 - Lists start over by themselves here. Elsewhere, write the length: `[4, 5, 6][s % 3]`.
 - `name = value;` steps need commas in some players: `s = t >> 11, t * pent(s)`.

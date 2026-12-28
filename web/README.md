@@ -8,7 +8,9 @@ Published at https://soggybag.github.io/Bytebeat/ by `.github/workflows/web.yml`
     make web-test      # compiler, preview and file against the C++ core
 
 - `compiler.js`: the equation language, the interpreter for the preview, and the `.uf2` file
-- `sets.js`: the two built-in sets as text (the test checks them against `dsp/src`)
+- `patterns.js`: `tune("c3 e3", t >> 11)` and friends, turned into the operations the module already has (no new
+  firmware needed)
+- `sets.js`: the two built-in sets as text (the test checks them against `dsp/src`), and "Bytebeat + patterns"
 - `share.js`: links with an equation or a set packed in after the `#` (nothing is sent to a server)
 - `guide.html`: made from `docs/Writing Equations.md` by `tools/make_guide.mjs`; `guide.js` plays its examples. If you
   change an example there, paste its new link from the editor too (`make web-test` checks they match)
