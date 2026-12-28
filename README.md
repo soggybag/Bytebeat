@@ -1,14 +1,64 @@
 # Bytebeat (working name)
 
-A two-channel bytebeat Eurorack module, prototyped in VCV Rack first (as CVSpeak was). The sound and control logic live in a shared core (`dsp/`) that the Pico 2 firmware will use unchanged. Plan and open questions: [PLAN.md](PLAN.md).
+A two-channel bytebeat Eurorack module, and the same module for VCV Rack. The sound and control logic live in a shared core (`dsp/`) that both use. Plan and open questions: [PLAN.md](PLAN.md).
+
+- **[Equation editor](https://soggybag.github.io/Bytebeat/):** write your own equations in a browser, hear them, and load them into the module or VCV Rack.
+- **[Writing bytebeat equations](https://soggybag.github.io/Bytebeat/guide.html):** a guide with examples to play.
+- **[Quick Reference](docs/Quick%20Reference.md):** the controls and the built-in equations.
+
+## Install
+
+Everything is on the **[latest release](https://github.com/soggybag/Bytebeat/releases/latest)**.
+
+### VCV Rack
+
+You need the free [VCV Rack 2](https://vcvrack.com/Rack).
+
+1. Download the file for your computer:
+
+   | Computer | File ends in |
+   |---|---|
+   | Mac with Apple Silicon (M1 or later) | `mac-arm64.vcvplugin` |
+   | Mac with an Intel processor | `mac-x64.vcvplugin` |
+   | Windows | `win-x64.vcvplugin` |
+   | Linux | `lin-x64.vcvplugin` |
+
+2. In Rack, choose **Help → Open user folder**. Put the file in the folder there whose name starts with `plugins-`. Don't unpack it.
+3. Restart Rack. **Bytebeat** is in the module browser, under the brand Super-Freq.
+
+To update, do the same with the new file.
+
+### The module's firmware
+
+1. Download `bytebeat.uf2`.
+2. Turn the rack off. Hold BOOTSEL on the Pico while you plug its USB cable into your computer.
+3. Drag the file onto the RP2350 drive that appears. The drive disappears when it's done.
+4. Unplug USB and turn the rack on.
+
+Settings, calibration and custom equations stay as they were.
+
+## Build it yourself
+
+The plugin needs the [Rack SDK](https://vcvrack.com/manual/Building#Setting-up-your-development-environment) in `sdk/Rack-SDK`, or `RACK_DIR` set to where it is. For the firmware, see [firmware/README.md](firmware/README.md).
 
 ```bash
-make            # build the VCV plugin (uses ../CVSpeak/sdk/Rack-SDK)
+make            # build the VCV plugin
+make dist       # package it as dist/Bytebeat-<version>-<os>-<cpu>.vcvplugin
 make vcv-link   # once: symlink into Rack's plugin folder; then quit Rack, make, reopen
+make firmware   # build/firmware/bytebeat.uf2
 make test       # core tests (make test-ubsan: with sanitizers)
 make render     # build/render/eq00..15.wav + fx.wav
 make panel      # res/Bytebeat.svg + src/panel_layout.hpp from tools/make_panel.py
 ```
+
+### Releases
+
+GitHub Actions ([`build.yml`](.github/workflows/build.yml)) runs the tests and builds the firmware and all four plugins whenever the code changes on `main`. To publish a release:
+
+1. Set `"version"` in `plugin.json` (e.g. `2.0.1`). The first number stays 2, to match Rack 2.
+2. Commit, then `git tag v2.0.1 && git push origin main v2.0.1`.
+
+If a Mac build fails because GitHub had no Mac free, choose **Re-run failed jobs** on the run's page.
 
 ## Panel (12 HP)
 
@@ -32,7 +82,7 @@ make panel      # res/Bytebeat.svg + src/panel_layout.hpp from tools/make_panel.
 | **CLOCK** | Sets the delay time from the clock period |
 | **OUT A / OUT B** | ±5 V. DC removed (menu option); the hardware output is DC-coupled, so its firmware does the same |
 
-Context menu: equation set (GlitchStorm or our own 16 originals); effects kept on; SPREAD mode; where CVs go in free mode (both channels or A only); DC removal.
+Context menu: equation set (GlitchStorm, our own 16 originals, or custom from the editor); effects kept on; SPREAD mode; where CVs go in free mode (both channels or A only); DC removal.
 
 ## Notes
 

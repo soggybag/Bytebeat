@@ -8,8 +8,8 @@
   "authorEmail": "",
   "authorUrl": "https://super-freq.com",
   "pluginUrl": "",
-  "manualUrl": "",
-  "sourceUrl": "",
+  "manualUrl": "https://github.com/soggybag/Bytebeat/blob/main/docs/Quick%20Reference.md",
+  "sourceUrl": "https://github.com/soggybag/Bytebeat",
   "donateUrl": "",
   "changelogUrl": "",
   "modules": [

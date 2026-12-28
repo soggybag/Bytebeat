@@ -2,7 +2,7 @@
 
 Raspberry Pi Pico 2 (RP2350) firmware for the Bytebeat module, board v0.1. Pins and levels: [hardware/docs/Pin map.md](../hardware/docs/Pin%20map.md); in code, `src/pins.h`.
 
-**Status (2026-12-09):** the module firmware and the hardware test both build; neither has run on hardware yet.
+**Status (2026-12-28):** runs on the module ([build log](../hardware/docs/Build%20Log.md)). To install it without building, use `bytebeat.uf2` from the [latest release](https://github.com/soggybag/Bytebeat/releases/latest).
 
 | Program | Build | What it's for |
 |---|---|---|

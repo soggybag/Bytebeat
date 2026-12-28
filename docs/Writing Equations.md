@@ -278,7 +278,7 @@ out(gain(snare, 3) + gain(hat, 1) + gain(bass, 4))
 
 ## Listening to the rack
 
-Two more names bring in what's happening outside the equation. They need module firmware and a VCV Rack plugin from 28 December 2026 or later.
+Two more names bring in what's happening outside the equation. They need module firmware or a VCV Rack plugin from 28 December 2026 or later: get them from the [latest release](https://github.com/soggybag/Bytebeat/releases/latest).
 
 ### `clk` follows the CLOCK jack
 
