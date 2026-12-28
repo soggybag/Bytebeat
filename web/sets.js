@@ -144,11 +144,12 @@ out(gain(kick, 5) + gain(snare, 3) + gain(bass, 3) + gain(lead, c))`],
 ]);
 export const MIXED = { name: 'Bytebeat + patterns', eqs: [...pick('Plucks', 'Bit count', 'Gray', 'Chords', 'Swarm', 'Talker', 'Whistlers', 'Arcade'), ...mixed.eqs] };
 
-// Equations that listen to the rack: clk and other need module firmware and a VCV plugin from 2026-12-28 on.
-export const LISTENING = set('Clock and other channel', [
+// clk and other need module firmware and a VCV plugin from 2026-12-28 on.
+// Every one follows CLOCK. In all of them a = pulses for each step: 1, 2 or 4. 9 to 15 match the patterns set above.
+export const CLOCKED = set('Clocked', [
   ['Clocked tune', [0, 0, 0], [2, 8, 8], `// One note for each pulse at CLOCK. a = slower
 play("c3 e3 g3 c4 | b3 g3 e3 d3", clk >> a)`],
-  ['Clocked cut', [0, 4, 0], [2, 12, 8], `// The notes follow CLOCK, the texture follows PITCH
+  ['Clocked cut', [0, 4, 0], [2, 9, 8], `// The notes follow CLOCK, the texture follows PITCH
 tune("c3 eb3 g3 [bb3 c4]", clk >> a) & t >> b`],
   ['Clocked kit', [0, 0, 0], [2, 6, 7], `// Drums on CLOCK. b = hat level, c = bass level
 s = clk >> a;
@@ -156,6 +157,71 @@ snare = vca(hash(t >> 1), beat("....x..o", s));
 hat = vca(hash(t), beat("x.xx", s));
 bass = play("c2 c2 [~ c3] eb2", s);
 out(gain(snare, 4) + gain(hat, b) + gain(bass, c))`],
+  ['Plucks clk', [0, 1, 2], [2, 14, 16], `// Pure bytebeat on CLOCK. b = stride, c = notes in the loop
+s = clk >> a;
+vca(t * pent(s % c * b) >> 3, beat("x", s))`],
+  ['Bit count clk', [0, 1, 5], [2, 7, 12], `// The melody is the number of 1s in the pulse count
+w = t * pent(ones(clk >> a) * b) >> 3;
+w ^ (w >> 1 & t >> c)`],
+  ['Gray clk', [0, 1, 1], [2, 31, 8], `// One bit of the pitch changes at each step
+s = clk >> a;
+t * (((s ^ s >> 1) & b) + c) & (128 | t >> 6)`],
+  ['Canon clk', [0, 1, 1], [2, 15, 4], `// A melody against itself, slower and an octave down
+s = clk >> a;
+u = s / (c + 1);
+fast = pent((s * b ^ s >> 2) % 10);
+slow = pent((u * b ^ u >> 2) % 10);
+(t * fast >> 3 & 128) / 2 + (tri(t * slow >> 4) >> 1) + ((t * fast >> 2 & 64) >> 1)`],
+  ['Euclid clk', [0, 1, 5], [2, 13, 16], `// b hits spread evenly over c steps, over a low pulse
+s = clk >> a;
+note = vca(t * pent(s % c + s / c % 4) >> 3, euclid(b, c, s));
+low = vca(t * 24 >> 4, beat("x", s >> 2));
+out(gain(note, 7) + gain(low, 4))`],
+  ['Talker clk', [0, 1, 1], [2, 6, 31], `// A formant that hops at each step. b = pitch, c = pattern
+p = t * b & 255;
+s = clk >> a;
+vca(tri(p * (2 + (s * c ^ s >> 2) % 13)), 255 - p)`],
+  ['Torn tune clk', [0, 4, 0], [2, 13, 8], `// A tune cut up by bytebeat. b = how fast
+n = tune("c3 eb3 g3 [bb3 c4]", clk >> a);
+n & t >> b | n >> 1 & 128`],
+  ['Drum kit clk', [0, 0, 1], [2, 6, 7], `// Kick, snare and hats as text. b = hat level, c = snare sound
+s = clk >> a;
+x = 255 - beat("x", s);
+kick = vca(tri(t * 2 + 700 * x / (x + 40)), beat("x..x..x. x..x.xx.", s));
+snare = vca(hash(t >> c >> 1), beat("....x..o", s));
+hat = vca(hash(t), beat("x.xx", s));
+out(gain(kick, 6) + gain(snare, 4) + gain(hat, b))`],
+  ['Dorian clk', [0, 1, 1], [2, 11, 16], `// Bytebeat picks the notes, a scale keeps them in tune
+s = clk >> a;
+n = scale("a2 dorian", (s * b ^ s >> 2) % c);
+vca(tri(n) / 2 + (n >> 1 & 127), beat("x", s))`],
+  ['Three hands clk', [0, 1, 5], [2, 7, 16], `// Three even rhythms of 3, 5 and b hits
+s = clk >> a;
+x = vca(tune("c4", s), euclid(3, 8, s));
+y = vca(tri(tune("g3 bb3", s >> 3)), euclid(5, 16, s));
+z = vca(tune("c2", s) & 128 ? 255 : 0, euclid(b, c, s));
+out(gain(x, 2) + gain(y, 5) + gain(z, 2))`],
+  ['Acid clk', [0, 1, 1], [2, 12, 8], `// b = how far the filter-like sweep opens
+s = clk >> a;
+p = "c2 c2 [c3 eb2] c2 g2 ~ [bb2 c3] f2";
+n = tune(p, s) & 255;
+e = beat(p, s);
+vca(tri(n * (c + (e * b >> 8))), 255 - n * e / 256)`],
+  ['Haunted clk', [0, 5, 6], [2, 12, 14], `// A slow tune against itself through xor
+n = tune("a2 c3 e3 [d3 c3] g2 b2 d3 ~", clk >> a);
+n ^ n >> 1 & t >> b ^ n * 2 & t >> c`],
+  ['Band clk', [0, 1, 0], [2, 7, 6], `// A drum, a bass and a bytebeat lead. b = tune, c = lead level
+s = clk >> a;
+e = beat("x", s);
+x = 255 - e;
+kick = vca(tri(t * 2 + 700 * x / (x + 40)), beat("x..x..x.", s));
+snare = vca(hash(t), beat("....x..x", s));
+bass = play("c2 c2 eb2 g2", s >> 1);
+lead = vca(scale("c4 minor", (s * b ^ s >> 3) % 9), e);
+out(gain(kick, 5) + gain(snare, 3) + gain(bass, 3) + gain(lead, c))`],
+]);
+
+export const LISTENING = set('Other channel', [
   ['Clash', [1, 5, 0], [12, 12, 8], `// This channel against the other one. b = how fast it changes
 t * a ^ other & t >> b`],
   ['Duck', [0, 0, 1], [2, 8, 7], `// The other channel, pumping with CLOCK, under a tune. c = its level

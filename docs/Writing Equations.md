@@ -304,6 +304,8 @@ tune("c3 eb3 g3 [bb3 c4]", clk >> a) & t >> b
 
 [Hear it: Clocked cut](https://soggybag.github.io/Bytebeat/#e=eJyLVnLOyU_OTk1RSC4tUdJRKinNS9WIUUo2VkhNMlZIN1aITkoyVkg2iY1R0lFIzslWsLNTSNRUUFMoAbGSlHQMdEx0DHSMdAyNdCxiAXx-FIs)
 
+For a whole set to play with, choose **Start again from**, then **Clocked**. All 16 equations follow CLOCK: some are bytebeat, some use patterns and some are both. A sets how many pulses each step takes: 1, 2 or 4.
+
 ### `other` hears the other channel
 
 `other` is the last sample from the other channel, 0 to 255, before any effects. In the examples here, the other channel plays a plain tone, `t * 6`.

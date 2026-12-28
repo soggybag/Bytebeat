@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
-import { ORIGINALS, GLITCHSTORM, MIXED, LISTENING } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING } from './sets.js';
 import { PATTERNS, parsePattern } from './patterns.js';
 import { toHash, fromHash } from './share.js';
 import { deflateSync } from 'node:zlib';
@@ -51,6 +51,11 @@ for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
   writeFileSync('build/web-test/listening.bin', makeImage({ name: 'listening', eqs }));
   const prog = tool('build/web-test/listening.bin');
   eqs.forEach((e, k) => check(jsSum(e) === prog[k], `${e.name}: the preview differs from the module`));
+  writeFileSync('build/web-test/clocked.uf2', makeUf2(makeImage(checkSet(CLOCKED))));
+  const clocked = tool('build/web-test/clocked.uf2');
+  CLOCKED.eqs.forEach((e, k) => check(jsSum(e) === clocked[k], `${e.name}: the preview differs from the module`));
+  console.log(CLOCKED.name, 'load, % of the limit:', CLOCKED.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
+  check(CLOCKED.eqs.length === 16 && CLOCKED.eqs.every((e) => compile(e.src).clk && !compile(e.src).other), 'every clocked equation follows CLOCK');
   check(LISTENING.eqs.every((e) => { const p = compile(e.src); return p.clk || p.other; }), 'listening equations say what they need');
   check([...ORIGINALS.eqs, ...GLITCHSTORM.eqs, ...MIXED.eqs].every((e) => { const p = compile(e.src); return !p.clk && !p.other; }), 'the other sets play on older firmware');
 }
