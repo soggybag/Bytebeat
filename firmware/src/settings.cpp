@@ -20,7 +20,12 @@ struct Record {
     Settings s;
     uint32_t sum;
 };
-static_assert(sizeof(Record) <= FLASH_PAGE_SIZE * 4, "settings record too big");
+// After the record: which custom equation file has been seen.
+struct Seen {
+    uint32_t magic, crc, check;      // check = ~crc
+};
+constexpr uint32_t kSeenOffset = FLASH_PAGE_SIZE * 2, kSeenMagic = 0x4E454553;  // "SEEN"
+static_assert(sizeof(Record) <= kSeenOffset, "settings record too big");
 
 static_assert(sizeof(bytebeat::State) == 100 && offsetof(bytebeat::State, set) == 57);
 
@@ -66,6 +71,8 @@ bool loadV1(Settings &s) {
 
 }  // namespace
 
+uint32_t customSeen = 0;
+
 Settings defaults() {
     Settings s;
     for (float &z : s.cal.cvZero) z = scale::kCvBias;
@@ -75,6 +82,9 @@ Settings defaults() {
 }
 
 bool load(Settings &s) {
+    Seen seen;
+    std::memcpy(&seen, reinterpret_cast<const void *>(XIP_BASE + kOffset + kSeenOffset), sizeof seen);
+    customSeen = seen.magic == kSeenMagic && seen.check == ~seen.crc ? seen.crc : 0;
     Record r;
     std::memcpy(static_cast<void *>(&r), reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof r);
     if (r.magic != kMagic || (r.version != kVersion && r.version != 2) || r.size != sizeof(Settings) || r.sum != checksum(r)) {
@@ -99,6 +109,8 @@ void save(const Settings &s) {
     std::memcpy(static_cast<void *>(&r.s), &s, sizeof s);
     r.sum = checksum(r);
     std::memcpy(page, &r, sizeof r);
+    const Seen seen{kSeenMagic, customSeen, ~customSeen};
+    std::memcpy(page + kSeenOffset, &seen, sizeof seen);
     // The whole program runs from SRAM (copy_to_ram), so core 1's audio loop never touches flash and can keep
     // running; only core 0 has to keep its own interrupts off while the flash is busy.
     const uint32_t irq = save_and_disable_interrupts();

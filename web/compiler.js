@@ -7,7 +7,7 @@ export const LIMITS = { regs: 64, consts: 32, ops: 112, table: 64, vars: 4, cycl
 const FLASH = 0x10100000, HEADER = 32, PROGRAM = 668, MAX_BYTES = 128 * 1024;
 
 const OPS = ['move', '+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', 'select', 'table',
-  'pent', 'tri', 'vca', 'decay', 'hash', 'ones', 'gain', 'out', 'min', 'max'];
+  'pent', 'tri', 'vca', 'decay', 'hash', 'ones', 'gain', 'out', 'min', 'max', 'in'];
 const CODE = Object.fromEntries(OPS.map((n, i) => [n, i]));
 const FUNCS = { pent: 1, tri: 1, vca: 2, decay: 2, hash: 1, ones: 1, gain: 2, out: 1, min: 2, max: 2 };
 
@@ -56,12 +56,14 @@ export function apply(op, x, y, table) {
   throw new Error(`operation ${op}`);
 }
 
-/** Runs a compiled program; `regs` is its Uint32Array(64) from makeRegs. */
-export function run(prog, regs, t, a, b, c) {
+/** Runs a compiled program; `regs` is its Uint32Array(64) from makeRegs. clock: the count * 256 + how far through the
+ *  step; other: the other channel's last sample. */
+export function run(prog, regs, t, a, b, c, clock = 0, other = 0) {
   regs[0] = t; regs[1] = a; regs[2] = b; regs[3] = c;
   for (const w of prog.ops) {
     const op = w & 255, d = (w >>> 8) & 255, x = regs[(w >>> 16) & 255], y = w >>> 24;
     regs[d] = op === 17 ? (regs[d] ? x : regs[y])
+      : op === 29 ? (y ? other : clock) >>> 0
       : op === 18 ? apply(18, x, 0, prog.tableAt[y]) : apply(op, x, regs[y]);
   }
   return regs[prog.result] & 255;
@@ -136,7 +138,11 @@ function build(src, pack) {
   const truth = (n) => (['<', '>', '<=', '>=', '==', '!='].includes(nodes[n].op) ? n : make('!=', n, num(0)));
 
   const env = new Map(['t', 'a', 'b', 'c'].map((n, k) => [n, node('var', [], k)]));
+  const pulse = node('in', [], 0);
+  env.set('clk', make('>>', pulse, num(8)));   // so clk is a clock like t >> 11: patterns can split and fade its steps
+  env.set('other', node('in', [], 1));
 
+  const env0 = Object.fromEntries(env);
   // tune("c3 e3", t >> 11) and friends: patterns.js turns them into ordinary nodes.
   const texts = new Map();   // name = "c3 e3";
   function pattern(tok) {
@@ -153,9 +159,15 @@ function build(src, pack) {
     if (!is(')')) do args.push(expr()); while (take(','));
     need(')', `Missing ")" after ${tok.text}(...`);
     if (args.length !== kind.args) fail(`Write it as ${fine}.`, tok);
+    // x >> n as [x, n], and (x >> m) >> n as [x, m + n].
+    const clockOf = (n) => {
+      if (nodes[n].op !== '>>') return undefined;
+      const [x, by] = nodes[n].args, inner = clockOf(x);
+      return inner ? [inner[0], make('+', inner[1], by)] : [x, by];
+    };
     const table = (items, index) => { const c = constOf(index); return c !== undefined ? num(items[c % items.length]) : node('table', [index], items.join()); };
     try {
-      return buildPattern(tok.text, text, args, { make, num, table, pack, constOf, t: env.get('t'), clockOf: (n) => (nodes[n].op === '>>' ? nodes[n].args : undefined), fail: (m) => fail(m, tok) });
+      return buildPattern(tok.text, text, args, { make, num, table, pack, constOf, t: env.get('t'), clockOf, fail: (m) => fail(m, tok) });
     } catch (e) {
       if (!(e instanceof PatternError)) throw e;
       throw textTok === tok ? new EquationError(e.message, tok.at, tok.text.length) : new EquationError(e.message, textTok.at + 1 + e.at, e.length);
@@ -223,7 +235,7 @@ function build(src, pack) {
         if (args.length !== n) fail(`${tok.text}() takes ${n === 1 ? 'one value' : 'two values'}, not ${args.length}.`, tok);
         return make(tok.text, ...args);
       }
-      if (!env.has(tok.text)) fail(texts.has(tok.text) ? `${tok.text} is a pattern: use it in tune(), beat() or play().` : Object.hasOwn(PATTERNS, tok.text) ? `${tok.text} needs its pattern in brackets, for example ${tok.text}("...", t >> 11).` : Object.hasOwn(FUNCS, tok.text) ? `${tok.text} needs its value in brackets: ${tok.text}(...).` : `"${tok.text}" isn't defined. Use t, a, b, c, or give it a value first: ${tok.text} = ...;`, tok);
+      if (!env.has(tok.text)) fail(texts.has(tok.text) ? `${tok.text} is a pattern: use it in tune(), beat() or play().` : Object.hasOwn(PATTERNS, tok.text) ? `${tok.text} needs its pattern in brackets, for example ${tok.text}("...", t >> 11).` : Object.hasOwn(FUNCS, tok.text) ? `${tok.text} needs its value in brackets: ${tok.text}(...).` : `"${tok.text}" isn't defined. Use t, a, b, c, clk, other, or give it a value first: ${tok.text} = ...;`, tok);
       return env.get(tok.text);
     }
     if (tok.text === '(') {
@@ -306,6 +318,8 @@ function build(src, pack) {
         bytes.push(items.length, ...items);
       }
       emit('table', d, at[0], tableIndex.get(extra));
+    } else if (op === 'in') {
+      emit('in', d, 0, extra);
     } else {
       emit(op, d, at[0], at[1] ?? 0);
     }
@@ -313,7 +327,8 @@ function build(src, pack) {
   }
   if (bytes.length > LIMITS.table) throw Object.assign(new EquationError(`The lists and patterns are too long together: ${bytes.length} items, and the most is about ${LIMITS.table}. Shorten one, or use the same one twice.`, 0, src.length), { listsFull: true });
   if (ops.length > LIMITS.ops || cycles > LIMITS.cycles) fail(`Too much work for the module: ${Math.round(100 * cycles / LIMITS.cycles)}% of the limit. Make it shorter.`, whole);
-  return { ops, consts, table: bytes, tableAt, result: reg.get(result), cycles };
+  return { ops, consts, table: bytes, tableAt, result: reg.get(result), cycles,
+    clk: list.includes(pulse), other: list.includes(env0.other) };
 }
 
 // ---- the file ----------------------------------------------------------------------------------------------

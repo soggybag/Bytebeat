@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
-import { ORIGINALS, GLITCHSTORM, MIXED } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED, LISTENING } from './sets.js';
 import { PATTERNS, parsePattern } from './patterns.js';
 import { toHash, fromHash } from './share.js';
 import { deflateSync } from 'node:zlib';
@@ -20,7 +20,10 @@ const jsSum = (e) => {
   for (let a = e.lo[0]; a <= e.hi[0]; ++a)
     for (let b = e.lo[1]; b <= e.hi[1]; b += 1 + Math.floor((e.hi[1] - e.lo[1]) / 12))
       for (let c = e.lo[2]; c <= e.hi[2]; ++c)
-        for (let k = 0; k < 100; ++k) h = Math.imul(h ^ run(p, r, (k < 90 ? k * 7919 + n++ % 977 : 0xFFFFFFF0 + k) >>> 0, a, b, c), 16777619);
+        for (let k = 0; k < 100; ++k) {
+          const t = (k < 90 ? k * 7919 + n++ % 977 : 0xFFFFFFF0 + k) >>> 0;
+          h = Math.imul(h ^ run(p, r, t, a, b, c, Math.imul(t, 37) >>> 0, (t >>> 5) & 255), 16777619);   // clock and other as in run_set
+        }
   return (h >>> 0).toString(16).padStart(8, '0');
 };
 for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
@@ -41,6 +44,15 @@ for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
   const prog = tool('build/web-test/mixed.uf2');
   MIXED.eqs.forEach((e, k) => check(jsSum(e) === prog[k], `${e.name}: the preview differs from the module`));
   console.log(MIXED.name, 'load, % of the limit:', MIXED.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
+}
+
+{
+  const eqs = [...LISTENING.eqs, ...ORIGINALS.eqs.slice(LISTENING.eqs.length)];
+  writeFileSync('build/web-test/listening.bin', makeImage({ name: 'listening', eqs }));
+  const prog = tool('build/web-test/listening.bin');
+  eqs.forEach((e, k) => check(jsSum(e) === prog[k], `${e.name}: the preview differs from the module`));
+  check(LISTENING.eqs.every((e) => { const p = compile(e.src); return p.clk || p.other; }), 'listening equations say what they need');
+  check([...ORIGINALS.eqs, ...GLITCHSTORM.eqs, ...MIXED.eqs].every((e) => { const p = compile(e.src); return !p.clk && !p.other; }), 'the other sets play on older firmware');
 }
 
 // Patterns against what they mean, worked out here another way: [start, length (steps), note or level] for each event.
@@ -73,6 +85,12 @@ for (let h = 0; h <= 9; ++h) for (let n = 1; n <= 9; ++n) for (let s = 0; s < 20
   const want = ((s % n) * h) % n < h ? 255 : 0;
   if (val(`euclid(${h}, ${n}, t >> 11)`, s << 11) !== want || val('euclid(b, c, t >> a)', s << 11, 11, h, n) !== want) check(false, `euclid(${h}, ${n}) at ${s}`);
 }
+// clk counts steps, and patterns can split and fade them; a clock slowed twice still fades.
+const at = (src, fine, other = 0) => { const p = compile(src); return run(p, makeRegs(p), 1000, 1, 0, 0, fine, other); };
+check(at('clk', 5 * 256 + 99) === 5 && at('other', 0, 77) === 77 && at('clk = 3; other = clk; other', 9999, 1) === 3, 'clk and other');
+check(at('beat("x", clk)', 3 * 256 + 64) === 191 && at('beat("x [x x]", clk)', 256 + 192) === 127, 'patterns on clk');
+check(at('beat("x", clk >> 1)', 256) === 127 && at('beat("x", clk >> a)', 256) === 127, 'patterns on a slower clk');
+check(val('s = t >> a; beat("x", s >> 1)', 2048, 11) === 127, 'patterns on a clock slowed twice');
 check([0, 1, 2, 3, 4, 5, 6, 7].every((n) => val(`scale("c3 major", ${n})`, 1 << 6) === val(`tune("${'c3 d3 e3 f3 g3 a3 b3 c4'.split(' ')[n]}", t >> 9)`, 1 << 6)), 'scale');
 check(val('beat("x o", t >> 11)', 0) === 255 && Math.abs(val('beat("x o", t >> 11)', 2048) - 110) < 2, 'soft hits');
 check(val('tune = t * 3; tune + 1', 5) === 16 && Object.keys(PATTERNS).every((n) => val(`${n} = t; ${n}`, 7) === 7), 'old names still work as names');
@@ -83,7 +101,7 @@ let seed = 7;
 const rnd = (n) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) % n; };
 const pick = (list) => list[rnd(list.length)];
 const gen = (d) => {
-  if (d === 0) return pick(['t', 't', 't', 'a', 'b', 'c', String(rnd(300)), '0x' + (rnd(1 << 24) * 200).toString(16), 'u']);
+  if (d === 0) return pick(['t', 't', 't', 'a', 'b', 'c', 'clk', 'other', String(rnd(300)), '0x' + (rnd(1 << 24) * 200).toString(16), 'u']);
   const x = () => gen(d - 1);
   return pick([
     () => `(${x()} ${pick(['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', '&&', '||'])} ${x()})`,
@@ -152,6 +170,7 @@ refused((d) => { d[100] ^= 4; }, 'bad checksum', false);
 refused((d) => { d[32 + 156] = 99; }, 'unknown operation');
 refused((d) => { d[32 + 157] = 200; }, 'register out of range');
 refused((d) => { d[32 + 157] = 2; }, 'writing to b');
+refused((d) => { d.set([29, 40, 0, 2], 32 + 156); }, 'an input that is not there');
 refused((d) => { d[32 + 158] = 63; }, 'reading an empty register');
 refused((d) => { d[32 + 23] = 113; }, 'too many operations');
 refused((d) => { d[32 + 25] = 63; }, 'empty result');

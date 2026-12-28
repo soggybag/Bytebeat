@@ -20,7 +20,9 @@ enum class Op : uint8_t {   // web/compiler.js has the same list, in the same or
     Move, Add, Sub, Mul, Div, Mod, Shl, Shr, And, Or, Xor, Lt, Gt, Le, Ge, Eq, Ne,
     Select,                                                       // dst = dst ? x : y
     Table,                                                        // dst = table y [x], wrapping around its length
-    Pent, Tri, Vca, Decay, Hash, Ones, Gain, Out, Min, Max, Count
+    Pent, Tri, Vca, Decay, Hash, Ones, Gain, Out, Min, Max,
+    In,                                                           // dst = input y: see Runner::in. Older firmware refuses it
+    Count
 };
 
 struct Program {
@@ -42,6 +44,7 @@ struct CustomSet {
         uint32_t programSize, sourceBytes, crc, reserved[3];
     };
     Program program[kNumEquations];
+    uint32_t crc = 0;                    // of the loaded image: tells one file from another
 
     // Copies and checks an image. False (and unusable) if it is missing, damaged or fails a check.
     bool load(const uint8_t* image, size_t size);
@@ -54,6 +57,10 @@ bool checkProgram(const Program& p);
 struct Runner {
     const Program* p = nullptr;
     uint32_t r[Program::kRegs];
+    // What the equation hears from outside, set before run(): the clock count * 256 + how far through the current
+    // step (0..255), so clk = in[0] >> 8; and the other channel's last sample.
+    static constexpr uint32_t kInputs = 2;
+    uint32_t in[kInputs] = {};
     void use(const Program* next);
     uint8_t run(uint32_t t, uint32_t a, uint32_t b, uint32_t c);
 };

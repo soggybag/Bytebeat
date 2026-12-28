@@ -102,7 +102,7 @@ export function buildPattern(name, text, args, c) {
   }
 
   const clock = args.at(-1), split = c.clockOf(clock);
-  const needClock = (why) => split ?? fail(`${why} needs a plain clock such as t >> 11.`);
+  const needClock = (why) => split ?? fail(`${why} needs a plain clock such as t >> 11 or clk.`);
   const sped = (n) => make('*', split[0], num(n));
 
   if (name === 'euclid') {

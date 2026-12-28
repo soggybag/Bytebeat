@@ -1,8 +1,8 @@
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, checkSet, checkEquation, LIMITS } from './compiler.js';
 import { toHash, fromHash } from './share.js';
-import { ORIGINALS, GLITCHSTORM, MIXED } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED, LISTENING, DRONE } from './sets.js';
 
-const SETS = { o: ORIGINALS, g: GLITCHSTORM, m: MIXED };
+const SETS = { o: ORIGINALS, g: GLITCHSTORM, m: MIXED, l: LISTENING };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -61,10 +61,25 @@ const outputs = KNOBS.map((name, k) => {
   $('knobs').append(el('label', { className: 'knob' }, name, out, input));
   return out;
 });
+// Shown only for equations that use them: the pulses at CLOCK, and what the other channel plays.
+const clock = el('input', { type: 'range', min: 0.5, max: 16, step: 0.5, value: 4, id: 'knobClock' }), clockOut = el('output');
+const clockRow = el('label', { className: 'knob', hidden: true }, 'CLOCK', clockOut, clock);
+const other = el('select', { id: 'other' }), otherRow = el('label', { className: 'otherRow', hidden: true }, 'Other channel plays', other);
+clock.addEventListener('input', () => refresh());
+other.addEventListener('change', () => { sendProgram(); refresh(); });
+$('knobs').append(clockRow, otherRow);
+const drone = { prog: compile(DRONE), knobs: { a: 0, b: 0, c: 0 } };
+/** The other channel: the chosen equation, with the knobs where they are now. */
+function otherChannel() {
+  const e = other.value === '' ? null : set.eqs[+other.value], prog = e && tryCompile(e.src).prog;
+  if (!prog) return drone;
+  const [a, b, c] = [0, 1, 2].map((k) => e.lo[k] + Math.round(knobs[k] * (e.hi[k] - e.lo[k])));
+  return { prog, knobs: { a, b, c } };
+}
 const values = () => {
   const e = set.eqs[at];
   const [a, b, c] = [0, 1, 2].map((k) => e.lo[k] + Math.round(knobs[k] * (e.hi[k] - e.lo[k])));
-  return { a, b, c, rate: 2 ** (8 + 7 * knobs[3]) };
+  return { a, b, c, rate: 2 ** (8 + 7 * knobs[3]), clock: +clock.value };
 };
 
 // ---- the picture: 131072 steps of t, top to bottom and then left to right ----
@@ -73,13 +88,16 @@ const image = ctx.createImageData(W, H);
 let playT = 0, drawnFor = '';
 function draw() {
   const base = Math.floor(playT / SPAN) * SPAN, v = values();
-  const key = `${at}|${good?.id}|${v.a}|${v.b}|${v.c}|${base}`;
+  const key = `${at}|${good?.id}|${v.a}|${v.b}|${v.c}|${base}|${good?.prog.clk ? v.clock / v.rate : ''}|${good?.prog.other ? other.value : ''}`;
   if (good && key !== drawnFor) {
     drawnFor = key;
-    const regs = makeRegs(good.prog);
+    const regs = makeRegs(good.prog), B = good.prog.other ? otherChannel() : null, regsB = B && makeRegs(B.prog);
+    const tick = 256 * v.clock / v.rate;
     for (let x = 0; x < W; ++x)
       for (let y = 0; y < H; ++y) {
-        const s = run(good.prog, regs, (base + x * 512 + y * 4) >>> 0, v.a, v.b, v.c) / 255, i = 4 * (y * W + x);
+        const t = (base + x * 512 + y * 4) >>> 0, fine = Math.floor(t * tick);
+        const heard = B ? run(B.prog, regsB, t, B.knobs.a, B.knobs.b, B.knobs.c, fine, 128) : 0;
+        const s = run(good.prog, regs, t, v.a, v.b, v.c, fine, heard) / 255, i = 4 * (y * W + x);
         // near-black, through the panel's red, to its cream
         const mix = (p, q, r) => (s < 0.5 ? p + (q - p) * 2 * s : q + (r - q) * (2 * s - 1));
         image.data.set([mix(18, 196, 243), mix(6, 49, 239), mix(5, 42, 228), 255], i);
@@ -115,7 +133,10 @@ async function togglePlay() {
   $('play').textContent = playing ? 'Stop' : 'Play';
   draw();
 }
-const sendProgram = (restart) => node?.port.postMessage({ prog: good?.prog, knobs: values(), restart });
+const sendProgram = (restart) => {
+  const { prog: progB, knobs: knobsB } = otherChannel();
+  node?.port.postMessage({ prog: good?.prog, knobs: values(), progB, knobsB, restart });
+};
 
 // ---- the selected equation ----
 let good, count = 0;   // the last version that compiled: it keeps playing while you type
@@ -126,7 +147,8 @@ function refresh() {
   const v = values();
   [v.a, v.b, v.c].forEach((x, k) => { outputs[k].textContent = x; });
   outputs[3].textContent = `${v.rate < 1000 ? Math.round(v.rate) + ' Hz' : (v.rate / 1000).toFixed(1) + ' kHz'}`;
-  node?.port.postMessage({ knobs: v });
+  clockOut.textContent = `${v.clock} a second`;
+  node?.port.postMessage({ knobs: v, knobsB: otherChannel().knobs });
   draw();
 }
 function check() {
@@ -141,6 +163,7 @@ function check() {
     $('message').append(go);
   } else {
     good = { prog, id: ++count };
+    clockRow.hidden = !prog.clk; otherRow.hidden = !prog.other;
     $('message').textContent = `Ready. Uses about ${Math.max(1, Math.round(100 * prog.cycles / LIMITS.cycles))}% of what the module can work out per sample.`;
     sendProgram();
   }
@@ -149,6 +172,13 @@ function check() {
 }
 
 function list() {
+  // Which equations need the newer firmware, and what `other` can be.
+  const listening = set.eqs.some((e) => { const { prog } = tryCompile(e.src); return prog?.clk || prog?.other; });
+  $('needsNew').hidden = !listening;
+  const was = other.value;
+  other.replaceChildren(el('option', { value: '', textContent: `A plain tone (${DRONE})` }),
+    ...(set.eqs.length === 16 ? set.eqs.map((e, k) => el('option', { value: k, textContent: `${k} ${e.name || 'No name'}` })) : []));
+  other.value = [...other.options].some((o) => o.value === was) ? was : '';
   $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (set.eqs.length === 16) [...$('list').children].forEach((li, k) => {
     const [n, title, state] = li.firstChild.children, e = set.eqs[k], bad = !!tryCompile(e.src).error;
@@ -387,6 +417,8 @@ for (const [code, text] of [
   ['beat("x..x o...", t >> 11)', 'A rhythm, as a level for vca(): x is a hit, o a soft one, . a rest.'],
   ['euclid(3, 8, t >> 11)', 'The same for 3 hits spread evenly over 8 steps. Knobs work here.'],
   ['scale("c3 minor", n)', 'Note n of a scale, as a sawtooth.'],
+  ['clk', 'Pulses counted at the CLOCK jack: play("c3 e3", clk). Until one arrives it runs from t. RESET starts it over.'],
+  ['other', 'The other channel\'s sound, 0 to 255.'],
   ['pent(n)', 'Note n of a pentatonic scale. Play it with t * pent(n) >> 3.'],
   ['tri(x)', 'A smooth triangle wave of x.'],
   ['decay(t, n)', 'Falls from 255 to 0 every 2^n steps: a plucked note.'],

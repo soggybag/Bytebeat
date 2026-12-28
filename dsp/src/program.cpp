@@ -20,6 +20,8 @@ bool checkProgram(const Program& p) {
         if (op >= (uint32_t)Op::Count || d < (uint32_t)firstFree || d >= Program::kRegs || !readable(x)) return false;
         if (op == (uint32_t)Op::Table) {
             if (y >= p.numTable || p.table[y] == 0 || y + 1u + p.table[y] > p.numTable) return false;
+        } else if (op == (uint32_t)Op::In) {
+            if (y >= Runner::kInputs) return false;
         } else if (!readable(y)) {
             return false;
         }
@@ -47,6 +49,7 @@ bool CustomSet::load(const uint8_t* image, size_t size) {
     std::memcpy(program, image + sizeof h, sizeof program);
     for (const Program& p : program)
         if (!checkProgram(p)) return false;
+    crc = h.crc;
     return true;
 }
 
@@ -74,7 +77,7 @@ void Runner::use(const Program* next) {
 uint8_t Runner::run(uint32_t t, uint32_t a, uint32_t b, uint32_t c) {
     static const void* const kCode[] = {&&Move, &&Add, &&Sub, &&Mul, &&Div, &&Mod, &&Shl, &&Shr, &&And, &&Or, &&Xor, &&Lt, &&Gt,
                                         &&Le, &&Ge, &&Eq, &&Ne, &&Select, &&Table, &&Pent, &&Tri, &&Vca, &&Decay, &&Hash,
-                                        &&Ones, &&Gain, &&Out, &&Min, &&Max};
+                                        &&Ones, &&Gain, &&Out, &&Min, &&Max, &&In};
     static_assert(sizeof kCode / sizeof kCode[0] == (size_t)Op::Count, "one entry per operation");
     uint32_t* const reg = r;
     reg[0] = t, reg[1] = a, reg[2] = b, reg[3] = c;
@@ -124,6 +127,7 @@ uint8_t Runner::run(uint32_t t, uint32_t a, uint32_t b, uint32_t c) {
     OP(Out, ops::out(x))
     OP(Min, x < y ? x : y)
     OP(Max, x > y ? x : y)
+    OP(In, in[w >> 24])
 #undef OP
 #undef NEXT
 done:

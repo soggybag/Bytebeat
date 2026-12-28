@@ -10,7 +10,8 @@
 //   A/B while LINKED   next SPREAD mode (Offset, Detune, Vars, Neighbour), shown on the ALGO LEDs for 1.5 s
 //   A/B held 1 s, FREE CV target: both channels <-> A only (STATUS flashes green = both, red = A only)
 //   LINK at power-up   DC removal on / off (STATUS flashes green = on, red = off)
-//   A/B at power-up    equation set: GlitchStorm -> our own -> custom, if loaded (STATUS flashes green, red, both)
+//   A/B at power-up    equation set: GlitchStorm -> our own -> custom, if loaded (STATUS flashes green, red, both).
+//                      A newly loaded custom file is chosen by itself, with the same flash
 //   FX at power-up     calibration
 // FX itself (tap = next effect, hold = keep it on) is handled in the engine, blinking lights included.
 
@@ -274,9 +275,12 @@ int main() {
                                         bb::CustomSet::kMaxBytes);
     if (haveCustom) g_engine.custom = &custom;
 
-    if (controls::edit().down) {
+    // A file it hasn't seen before plays straight away, whether or not A/B is held. Otherwise A/B steps to the next set.
+    const bool newFile = haveCustom && custom.crc != settings::customSeen;
+    if (newFile || controls::edit().down) {
         const int sets = haveCustom ? 3 : 2;
-        s.state.set = static_cast<bb::Set>((static_cast<int>(s.state.set) + 1) % sets);
+        s.state.set = newFile ? bb::Set::Custom : static_cast<bb::Set>((static_cast<int>(s.state.set) + 1) % sets);
+        if (newFile) settings::customSeen = custom.crc;
         settings::save(s);
         flashStatus(s.state.set != bb::Set::Originals, s.state.set != bb::Set::GlitchStorm, 3);
         while (controls::edit().down) settle(s.cal, 10);

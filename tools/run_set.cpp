@@ -33,6 +33,7 @@ int main(int argc, char** argv) {
                 for (uint32_t c = lo[2]; c <= hi[2]; c++)
                     for (uint32_t k = 0; k < 100; k++) {
                         const uint32_t t = k < 90 ? k * 7919u + n++ % 977 : 0xFFFFFFF0u + k;
+                        r.in[0] = t * 37u, r.in[1] = (t >> 5) & 255u;
                         h = (h ^ (q ? q->fn(t, a, b, c) : r.run(t, a, b, c))) * 16777619u;
                     }
         std::printf("%08x\n", h);

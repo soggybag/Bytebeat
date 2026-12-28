@@ -82,6 +82,7 @@ public:
     uint32_t t(int ch) const { return ch_[ch].t; }
     int algo(int ch) const { return ch_[ch].eq; }
     float rate(int ch) const { return ch_[ch].rate; }
+    uint32_t clockFine() const { return clkFine_; }             // clk * 256 + how far through the step
     float delayTime(int ch) const { return delay_[ch].time; }   // seconds (slewed)
 
 private:
@@ -102,6 +103,7 @@ private:
     };
 
     void controlStep(int slot);
+    void countClock(bool resetEdge, bool clockEdge);
     void updateA();
     void updateB();
     void resolve(int ch, const float knob[K_CHANNEL_COUNT], float cvScale);
@@ -124,6 +126,9 @@ private:
     float lastRaw_[K_CHANNEL_COUNT] = {};
     bool lastReset_ = false, lastClock_ = false;
     uint32_t samplesSinceClock_ = 0, clockPeriod_ = 0;   // in output samples; 0 = no clock
+    // clk in custom equations: steps counted at the CLOCK jack. Until the first pulse it runs from t instead.
+    bool clkSeen_ = false, clkWait_ = false, clkLong_ = false;   // clkWait_: reset, and the next pulse is step 0
+    uint32_t clkCount_ = 0, clkSince_ = 0, clkPeriod_ = 1, clkFine_ = 0;
     float delayTarget_ = 0.25f, fxTime_[kNumFx] = {}, fxAmount_[kNumFx] = {};   // with CV
     uint32_t offset_ = 0;                                // linked Offset mode: B's t = A's t + offset
     float slew_ = 0.f, lpK_ = 0.f;                       // delay-time slew and feedback low-pass coefficients

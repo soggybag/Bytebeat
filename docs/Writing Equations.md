@@ -272,9 +272,59 @@ out(gain(snare, 3) + gain(hat, 1) + gain(bass, 4))
 [Hear it: Drums](https://soggybag.github.io/Bytebeat/#e=eJxVjsEKgzAQRH9lyCmhS9DYg0X01L8wHlaRptDGYmJJL_32ooVKjzPzZndacZ6XexAkAmpENA24sj54nkfUeA4sHQcntyRXhH7kKK3QWuuk9WQFIShVWe84_hV2NumUdq7nsL563PglrRgMBoP2jaHoMPbmy1XWT0uUF756uU0hFAoHbIbjSMh_cr1HOCol6EQZZZQbKqnsPjzwPkA)
 
 - Give a pattern a name to use it twice: `p = "c3 e3 g3";` and then `tune(p, s)` and `beat(p, s)`.
-- `beat()`, `play()`, `euclid()` and anything with `[ ]` or `*` need a plain clock, written as `t >> 11` or `t >> a`. `tune()` without those takes any number, even `s * b`.
+- `beat()`, `play()`, `euclid()` and anything with `[ ]` or `*` need a plain clock, written as `t >> 11`, `t >> a` or `clk`. `tune()` without those takes any number, even `s * b`.
 - There's room for about 64 items in all the lists and patterns of one equation. Short loops of different lengths sound longer than they are.
 - For a whole set of these, choose **Start again from**, then **Bytebeat + patterns**. Slots 0 to 7 are pure bytebeat, and 8 to 15 use patterns.
+
+## Listening to the rack
+
+Two more names bring in what's happening outside the equation. They need module firmware and a VCV Rack plugin from 28 December 2026 or later.
+
+### `clk` follows the CLOCK jack
+
+`clk` goes up by one for each pulse at CLOCK. Use it in place of `t >> 11`, and the notes follow your sequencer or drum machine:
+
+```c
+play("c3 e3 g3 c4 | b3 g3 e3 d3", clk >> a)
+```
+
+[Hear it: Clocked tune](https://soggybag.github.io/Bytebeat/#e=eJyLVnLOyU_OTk1RKCnNS1XSUSrISazUiFFKNlZINVZIN1ZINlGoUUgCM1ONFVKMY5R0FJJzshXs7BQSNZV0DMDQSMdCxyIWAE9xFBc)
+
+- **The tempo comes from CLOCK and the pitch from PITCH**, so you can change one without the other.
+- `clk >> 1` takes two pulses for each step, `clk >> 2` takes four. For two notes in one pulse, use `[c3 e3]`.
+- **RESET** starts the count again. The next pulse, or one that arrives with it, is step 0.
+- When the clock stops, the count waits and the last note fades out.
+- With nothing patched, `clk` runs from `t`, one step every 2048, so the equation still plays. The first pulse takes over, until the module is switched off.
+
+Mix the two kinds of time for sounds that lock to the beat but still have bytebeat's texture:
+
+```c
+tune("c3 eb3 g3 [bb3 c4]", clk >> a) & t >> b
+```
+
+[Hear it: Clocked cut](https://soggybag.github.io/Bytebeat/#e=eJyLVnLOyU_OTk1RSC4tUdJRKinNS9WIUUo2VkhNMlZIN1aITkoyVkg2iY1R0lFIzslWsLNTSNRUUFMoAbGSlHQMdEx0DHSMdAyNdCxiAXx-FIs)
+
+### `other` hears the other channel
+
+`other` is the last sample from the other channel, 0 to 255, before any effects. In the examples here, the other channel plays a plain tone, `t * 6`.
+
+```c
+t * a ^ other & t >> b
+```
+
+[Hear it: Other clash](https://soggybag.github.io/Bytebeat/#e=eJyLVvIvyUgtUkjOSSzOUNJRKlHQUkhUiFPIB4uqKZQo2NkpJCnpGOqY6hjoGBqBkEUsAK0mDi0)
+
+Turn the other channel down on every pulse, so that it pumps:
+
+```c
+vca(other, 255 - beat("x", clk >> a))
+```
+
+[Hear it: Pump](https://soggybag.github.io/Bytebeat/#e=eJyLVgoozS1Q0lEqS07UyC_JSC3SUTAyNVXQVUhKTSzRiFGqiFHSUUjOyVaws1NI1NRU0jEAQyMdCx2LWAAu1BBP)
+
+- For the most to play with, put an equation that uses `other` on one channel and a different one on the other: press **LINK** for free mode, or use the Neighbour SPREAD mode.
+- If both channels use `other`, each hears the other and they feed back.
+- The editor lets you choose what the other channel plays, and has a CLOCK slider, when an equation uses them.
 
 ## Build one, step by step
 
@@ -418,7 +468,7 @@ To use one of your equations in another bytebeat player, swap each helper for it
 
 - Put brackets around each one when you swap it in, and around whatever you put in place of `x`, `n` or `level`.
 - The plain `vca`, `gain` and `out` need negative numbers, which equations here don't have. They're for other players only.
-- Patterns (`play`, `tune`, `beat`, `euclid` and `scale`) only work here.
+- Patterns (`play`, `tune`, `beat`, `euclid` and `scale`), `clk` and `other` only work here.
 - `hash` and `ones` have no short plain version. For noise, many players have `random()`: try `random() * 255` in place of `hash(t)`.
 - Lists start over by themselves here. Elsewhere, write the length: `[4, 5, 6][s % 3]`.
 - `name = value;` steps need commas in some players: `s = t >> 11, t * pent(s)`.

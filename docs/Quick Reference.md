@@ -33,7 +33,7 @@ These controls apply to both channels when linked or only to the selected channe
 
 ## Equation sets
 
-There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). In VCV it's in the right-click menu.
+There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). A file you've just loaded is chosen for you. In VCV it's in the right-click menu.
 
 **GlitchStorm:** the classic set, noisy and unpredictable. **Originals:** made for this module, more rhythmic and in tune:
 
@@ -62,7 +62,7 @@ Write equations, or change these, on the [equation editor page](https://soggybag
 
 1. Turn the rack off. Hold BOOTSEL on the Pico while plugging its USB cable into a computer.
 2. Drag the file onto the RP2350 drive that appears.
-3. Unplug USB, then hold **A/B** while turning the rack on until STATUS flashes purple. You only need this the first time.
+3. Unplug USB and turn the rack on. STATUS flashes purple and your equations play.
 
 **Save this set** and **Save equation** keep your work in the page's library, in that browser only. **Copy link** makes a link that lets anyone hear, change and save your equation or set.
 
@@ -128,7 +128,7 @@ Pitch tracks roughly V/Oct but due to the nature of bytebeat algorithms pitches 
 | **ALGO, A, B, C, SPREAD, TIME, AMOUNT** | ±10 V | CV, added to the knob value |
 | **PITCH** | ±5 V, 1 V/oct | Added to PITCH |
 | **RESET** | gate, high above ~2.4 V | Rising edge: `t` = 0 on both channels. Also plucks the low pass gate |
-| **CLOCK** | gate | Sets the delay time from the clock period |
+| **CLOCK** | gate | Sets the delay time from the clock period. Custom equations that use `clk` count its pulses |
 | **OUT A, OUT B** | ±5 V | Audio. DC is removed by default (see Hidden settings) |
 
 ## Hidden settings
@@ -137,7 +137,7 @@ Pitch tracks roughly V/Oct but due to the nature of bytebeat algorithms pitches 
 |---|---|
 | **Hold A/B 1 s** (free mode) | CVs go to both channels ↔ A only. STATUS flashes purple = both, red = A only |
 | **Hold LINK at power-up** | DC removal on / off. STATUS flashes green = on, red = off |
-| **Hold A/B at power-up** | Equation set: GlitchStorm ↔ Originals. STATUS flashes blue = GlitchStorm, red = Originals |
+| **Hold A/B at power-up** | Next equation set: GlitchStorm → Originals → your custom equations, if loaded. STATUS flashes blue, red or purple |
 | **Hold FX at power-up** | Calibration. ALGO lights blink: unpatch every CV and press A/B. FX lights blink: patch exactly +2.000 V into PITCH and press A/B (FX skips a step) |
 
 Settings are saved 3 s after the last change and come back at power-up.

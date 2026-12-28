@@ -334,6 +334,80 @@ static void testControlTiming() {
     CHECK(silent && d.state.fx == Fx::Delay);
 }
 
+// clk and other, through custom programs: "clk", "255 - how far through the step" and "other".
+static void testClockAndOther() {
+    static CustomSet set;
+    auto op = [](Op o, uint32_t d, uint32_t x, uint32_t y) { return (uint32_t)o | d << 8 | x << 16 | y << 24; };
+    for (Program& p : set.program) {
+        p = Program{};
+        p.numConst = 1, p.constant[0] = 8, p.numOps = 2, p.result = 10;
+        p.op[0] = op(Op::In, 9, 0, 0), p.op[1] = op(Op::Shr, 10, 9, 4);
+        CHECK(checkProgram(p));
+    }
+    Program& hears = set.program[1];
+    hears.numOps = 1, hears.op[0] = op(Op::In, 10, 0, 1);
+    CHECK(checkProgram(hears));
+    hears.op[0] = op(Op::In, 10, 0, 2);
+    CHECK(!checkProgram(hears));      // no such input
+    hears.op[0] = op(Op::In, 10, 0, 1);
+
+    Engine e;
+    e.init(40000);
+    e.custom = &set;
+    e.state.set = Set::Custom;
+    e.state.fx = Fx::Off;
+    auto wait = [&e](int n) { run(e, n); };
+    auto pulse = [&e](bool clock, bool reset) { e.in.clock = clock, e.in.reset = reset; run(e, 1); e.in.clock = e.in.reset = false; };
+    auto clk = [&e] { return e.clockFine() >> 8; };
+    auto phase = [&e] { return e.clockFine() & 255; };
+    pulse(true, false);               // the first pulse is step 0
+    CHECK(clk() == 0 && phase() == 0);
+    wait(3999), pulse(true, false);
+    CHECK(clk() == 1 && phase() == 0);
+    wait(2000);
+    CHECK(clk() == 1 && phase() == 128);
+    float a, b;
+    e.process(a, b);
+    CHECK(std::lround(a * 128.f) + 128 == 1);   // and the equation hears it
+    wait(1998), pulse(true, false);
+    CHECK(clk() == 2);
+    wait(100000);                     // stopped: it holds, faded out
+    CHECK(clk() == 2 && phase() == 255);
+    pulse(false, true);               // reset while stopped: waits, and the next pulse is step 0
+    CHECK(clk() == 0 && phase() == 255);
+    wait(500), pulse(true, false);
+    CHECK(clk() == 0 && phase() == 0);
+    wait(2000);
+    CHECK(phase() == 128);            // the gap wasn't taken for the tempo
+    wait(1999), pulse(true, false);
+    CHECK(clk() == 1);
+    wait(3999), pulse(true, true);    // reset and clock together
+    CHECK(clk() == 0 && phase() == 0);
+    wait(3999), pulse(true, false), wait(40), pulse(false, true);   // reset 1 ms late
+    CHECK(clk() == 0 && phase() < 5);
+    wait(3958), pulse(true, false);
+    CHECK(clk() == 1);
+    for (int i = 0; i < 3; i++) wait(39999), pulse(true, false);    // ten times slower
+    wait(20000);
+    CHECK(phase() == 128);
+
+    Engine o;                         // B hears A's last sample
+    o.init(40000);
+    o.custom = &set;
+    o.state.set = Set::Custom;
+    o.state.fx = Fx::Off;
+    o.state.spread = Spread::Neighbour;
+    o.in.spread = 1.f / (kNumEquations - 1);
+    bool same = o.algo(0) == 0;
+    float last = 0;
+    for (int i = 0; i < 20000; i++) {
+        o.process(a, b);
+        if (i > 1) same = same && b == last;
+        last = a;
+    }
+    CHECK(same && o.algo(1) == 1);
+}
+
 static void testFilterAndGate() {
     Engine e;
     e.init(48000);
@@ -408,6 +482,7 @@ int main() {
     testFxPickup();
     testFxDry();
     testControlTiming();
+    testClockAndOther();
     testFilterAndGate();
     testFxChain();
     if (failures) {

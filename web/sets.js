@@ -93,6 +93,9 @@ export const GLITCHSTORM = set('GlitchStorm', [
   ['GS 15', [0, 0, 3], [8, 12, 10], 't & 4 << a ? t >> b >> 3 : t >> c | (t & 3 << b ? t << 1 : t)'],
 ]);
 
+// What `other` hears in a preview when nothing else is chosen.
+export const DRONE = 't * 6';
+
 // Half bytebeat, half written notes and rhythms (patterns.js), several of them both at once. Only in the editor: the
 // module gets it as a custom set.
 const pick = (...names) => ORIGINALS.eqs.filter((e) => names.includes(e.name));
@@ -140,3 +143,22 @@ lead = vca(scale("c4 minor", (s * b ^ s >> 3) % 9), decay(t, a));
 out(gain(kick, 5) + gain(snare, 3) + gain(bass, 3) + gain(lead, c))`],
 ]);
 export const MIXED = { name: 'Bytebeat + patterns', eqs: [...pick('Plucks', 'Bit count', 'Gray', 'Chords', 'Swarm', 'Talker', 'Whistlers', 'Arcade'), ...mixed.eqs] };
+
+// Equations that listen to the rack: clk and other need module firmware and a VCV plugin from 2026-12-28 on.
+export const LISTENING = set('Clock and other channel', [
+  ['Clocked tune', [0, 0, 0], [2, 8, 8], `// One note for each pulse at CLOCK. a = slower
+play("c3 e3 g3 c4 | b3 g3 e3 d3", clk >> a)`],
+  ['Clocked cut', [0, 4, 0], [2, 12, 8], `// The notes follow CLOCK, the texture follows PITCH
+tune("c3 eb3 g3 [bb3 c4]", clk >> a) & t >> b`],
+  ['Clocked kit', [0, 0, 0], [2, 6, 7], `// Drums on CLOCK. b = hat level, c = bass level
+s = clk >> a;
+snare = vca(hash(t >> 1), beat("....x..o", s));
+hat = vca(hash(t), beat("x.xx", s));
+bass = play("c2 c2 [~ c3] eb2", s);
+out(gain(snare, 4) + gain(hat, b) + gain(bass, c))`],
+  ['Clash', [1, 5, 0], [12, 12, 8], `// This channel against the other one. b = how fast it changes
+t * a ^ other & t >> b`],
+  ['Duck', [0, 0, 1], [2, 8, 7], `// The other channel, pumping with CLOCK, under a tune. c = its level
+s = clk >> a;
+out(gain(vca(other, 255 - beat("x", s)), c) + gain(play("c4 g4 eb4 c4 bb3", s), 5))`],
+]);

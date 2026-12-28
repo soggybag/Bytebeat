@@ -93,13 +93,14 @@
       <input id="file" type="file" accept=".uf2" hidden>
       <p id="saved" class="small">The same file works for both. Your work is kept in this browser, and the file opens here again too.</p>
     </div>
+    <p id="needsNew" hidden><strong>This set uses clk or other.</strong> It needs module firmware and a Bytebeat plugin from 28 December 2026 or later. Older ones ignore the file or refuse it.</p>
     <h3>Eurorack module</h3>
     <ol class="steps">
       <li>Turn the rack off. Hold BOOTSEL on the Pico while you plug its USB cable into your computer.</li>
       <li>A drive called RP2350 appears. Drag the downloaded .uf2 file onto it. The drive disappears when it's done.</li>
-      <li>Unplug USB. Hold A/B while you turn the rack on, until STATUS flashes purple. If it flashes another colour, do it again. This is only needed the first time.</li>
+      <li>Unplug USB and turn the rack on. STATUS flashes purple and your equations play.</li>
     </ol>
-    <p class="small">The module needs firmware with custom equations. The firmware, calibration and built-in sets stay as they are.</p>
+    <p class="small">To go back to the built-in equations, hold A/B while you turn the rack on: each time moves to the next set, GlitchStorm (blue), Originals (red), then yours (purple). With firmware from before 28 December 2026, you also do this to reach your own set. The firmware, calibration and built-in sets stay as they are.</p>
     <h3>VCV Rack</h3>
     <ol class="steps">
       <li>Put the downloaded .uf2 file somewhere it can stay: your patch remembers where it is.</li>

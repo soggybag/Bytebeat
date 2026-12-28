@@ -54,6 +54,8 @@ void Engine::init(float sampleRate) {
     slot_ = 0;
     primed_ = false;
     fxOn_ = -1;
+    clkSeen_ = clkWait_ = clkLong_ = false;
+    clkCount_ = clkSince_ = clkFine_ = 0;
 }
 
 void Engine::resolve(int c, const float knob[K_CHANNEL_COUNT], float cvScale) {
@@ -246,7 +248,34 @@ float Engine::delayProcess(Delay& d, float x, float target, float amount) {
     return x * (1.f - mix) + y * mix;
 }
 
+// RESET and CLOCK usually arrive together, but not on the same sample. A reset within 5 ms of a pulse makes that pulse
+// step 0; otherwise the equation waits, silent, and the next pulse is step 0.
+void Engine::countClock(bool resetEdge, bool clockEdge) {
+    constexpr uint32_t kMost = 1u << 23;   // samples: * 256 still fits
+    if (clkSince_ < kMost) ++clkSince_;
+    if (resetEdge && clkSeen_) {
+        clkCount_ = 0;
+        clkWait_ = clkSince_ > (uint32_t)(0.005f * fs_);
+    }
+    if (clockEdge) {
+        if (!clkSeen_) {
+            clkSeen_ = true;
+            clkPeriod_ = std::max<uint32_t>(1, (uint32_t)(0.25f * fs_));   // a guess, until the second pulse
+        } else {
+            // One long gap is a stopped sequencer, not a new tempo; two in a row are a slow one.
+            const bool gap = clkSince_ / 4 > clkPeriod_;
+            if (!gap || clkLong_) clkPeriod_ = std::max<uint32_t>(1, clkSince_);
+            clkLong_ = gap && !clkLong_;
+            if (!clkWait_) ++clkCount_;
+        }
+        clkWait_ = false;
+        clkSince_ = 0;
+    }
+    clkFine_ = clkCount_ * 256 + (clkWait_ ? 255 : std::min<uint32_t>(255, clkSince_ * 256 / clkPeriod_));
+}
+
 void Engine::process(float& outA, float& outB) {
+    countClock(in.reset && !lastReset_, in.clock && !lastClock_);
     if (in.reset && !lastReset_) {
         for (auto& c : ch_) c.t = 0, c.frac = 0.f;
         gateStruck_ = true;   // plucks the low pass gate, if it's on
@@ -282,8 +311,11 @@ void Engine::process(float& outA, float& outB) {
         advance(ch_[1]);
     }
     const Equation* set = state.set == Set::Originals ? kOriginals : kEquations;
+    const uint32_t before[2] = {ch_[0].sample, ch_[1].sample};
     for (int i = 0; i < 2; i++) {
         Channel& c = ch_[i];
+        runner_[i].in[0] = clkSeen_ ? clkFine_ : c.t >> 3;   // no clock yet: a step every 2048 of t
+        runner_[i].in[1] = before[1 - i];
         c.sample = runner_[i].p ? runner_[i].run(c.t, c.a, c.b, c.c) : set[c.eq].fn(c.t, c.a, c.b, c.c);
     }
 
