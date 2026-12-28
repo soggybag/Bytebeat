@@ -58,7 +58,7 @@ There are two sets of 16, plus one of your own. Hold **A/B** while powering up t
 
 ### Your own equations
 
-Write equations, or change these, on the [equation editor page](https://soggybag.github.io/Bytebeat/). It plays them as you type and makes a `.uf2` file for the module:
+Write equations, or change these, on the [equation editor page](https://soggybag.github.io/Bytebeat/). [Writing bytebeat equations](Writing%20Equations.md) explains what each operator does to the sound. It plays them as you type and makes a `.uf2` file for the module:
 
 1. Turn the rack off. Hold BOOTSEL on the Pico while plugging its USB cable into a computer.
 2. Drag the file onto the RP2350 drive that appears.

@@ -68,10 +68,11 @@ $(DESKTOP)/render: tools/render.cpp $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tools/render.cpp $(DSP_SRC)
 
-# ---- Equation editor page (web/): plain files, nothing to compile ----------------
+# ---- Equation editor page (web/): plain files, and the guide made from docs/Writing Equations.md ----
 web:
 	@mkdir -p build/web
 	cp web/*.html web/*.css web/*.js build/web/
+	node tools/make_guide.mjs build/web/guide.html
 
 web-serve: web
 	python3 -m http.server 8124 --bind 127.0.0.1 --directory build/web

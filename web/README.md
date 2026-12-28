@@ -10,6 +10,8 @@ Published at https://soggybag.github.io/Bytebeat/ by `.github/workflows/web.yml`
 - `compiler.js`: the equation language, the interpreter for the preview, and the `.uf2` file
 - `sets.js`: the two built-in sets as text (the test checks them against `dsp/src`)
 - `share.js`: links with an equation or a set packed in after the `#` (nothing is sent to a server)
+- `guide.html`: made from `docs/Writing Equations.md` by `tools/make_guide.mjs`; `guide.js` plays its examples. If you
+  change an example there, paste its new link from the editor too (`make web-test` checks they match)
 - `player.js`: the preview's audio. `app.js`: the page and the library (kept in the browser's local storage)
 
 An equation becomes a short list of operations on 32-bit unsigned numbers (`dsp/include/bytebeat/program.h`), which the

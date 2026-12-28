@@ -1,6 +1,6 @@
 // `make web-test`: the page's compiler, interpreter and file against the C++ core (tools/run_set.cpp).
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
 import { ORIGINALS, GLITCHSTORM } from './sets.js';
 import { toHash, fromHash } from './share.js';
@@ -121,6 +121,16 @@ for (const [what, h] of [['cut short', h2.slice(0, -40)], ['empty', '#e='], ['no
   check(ok, `link accepted: ${what}`);
 }
 console.log(`share links: ${h1.length} characters for one equation, ${h2.length} for a set`);
+
+// The guide: every example compiles, and its link opens the equation that is printed there.
+const guide = readFileSync('docs/Writing Equations.md', 'utf8');
+const examples = [...guide.matchAll(/```c\n([\s\S]*?)\n```\n\n\[Hear it: (.+)\]\([^#]*(#.+)\)/g)];
+check(examples.length > 0 && examples.length === guide.split('```c').length - 1, 'a guide example has no link');
+for (const [, src, name, hash] of examples) {
+  const e = await fromHash(hash);
+  check(e.src === src && e.name === name, `guide: the link of "${name}" is another equation`);
+}
+console.log(`guide: ${examples.length} examples`);
 
 if (bad) { console.log(`${bad} failure(s)`); process.exit(1); }
 console.log('web tests passed');

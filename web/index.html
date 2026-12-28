@@ -13,7 +13,7 @@
 
 <section class="panel" aria-label="Preview">
   <h1>Bytebeat equation editor</h1>
-  <p>Write your own equations, hear them here, and load them into the module.</p>
+  <p>Write your own equations, hear them here, and load them into the module or VCV Rack. New to this? <a href="guide.html">Read the guide</a>.</p>
   <canvas id="picture" width="256" height="128" role="img" aria-label="Picture of the sound: time runs left to right"></canvas>
   <div class="play">
     <button id="play" class="light">Play</button>
@@ -68,6 +68,7 @@
       <div id="ranges"></div>
 
       <h3>What you can use</h3>
+      <p class="small"><a href="guide.html">Writing bytebeat equations</a> shows what each of these does to the sound, with examples to play.</p>
       <dl id="help"></dl>
     </section>
   </div>
@@ -85,19 +86,26 @@
   </section>
 
   <section class="part load">
-    <h2>Load it into the module</h2>
+    <h2>Load it into the module or VCV Rack</h2>
     <div class="row wrap">
       <button id="download" class="primary">Download equations</button>
       <button id="open">Open a file</button>
       <input id="file" type="file" accept=".uf2" hidden>
-      <p id="saved" class="small">Your work is kept in this browser. The downloaded file opens here again too.</p>
+      <p id="saved" class="small">The same file works for both. Your work is kept in this browser, and the file opens here again too.</p>
     </div>
+    <h3>Eurorack module</h3>
     <ol class="steps">
       <li>Turn the rack off. Hold BOOTSEL on the Pico while you plug its USB cable into your computer.</li>
       <li>A drive called RP2350 appears. Drag the downloaded .uf2 file onto it. The drive disappears when it's done.</li>
       <li>Unplug USB. Hold A/B while you turn the rack on, until STATUS flashes purple. If it flashes another colour, do it again. This is only needed the first time.</li>
     </ol>
-    <p class="small">The module needs firmware with custom equations. The firmware, calibration and built-in sets stay as they are. In VCV Rack, right-click the module and choose "Load custom equations…" with the same file.</p>
+    <p class="small">The module needs firmware with custom equations. The firmware, calibration and built-in sets stay as they are.</p>
+    <h3>VCV Rack</h3>
+    <ol class="steps">
+      <li>Put the downloaded .uf2 file somewhere it can stay: your patch remembers where it is.</li>
+      <li>Right-click the Bytebeat module and choose "Load custom equations…", then pick the file. The module switches to your equations.</li>
+      <li>Changed an equation? Download the file again and load it again.</li>
+    </ol>
   </section>
 
   <footer class="small">Most GlitchStorm equations come from the formula collection gathered by viznut in 2011, by way of Glitch Storm by Spherical Sound Society. <a href="https://github.com/soggybag/Bytebeat#credits">Full credits</a></footer>
