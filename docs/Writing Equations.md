@@ -183,6 +183,8 @@ t * t >> a
 
 ## The built-in helpers
 
+These are our own additions, not standard bytebeat. [Advanced: sharing with other players](#advanced-sharing-with-other-players) has a plain version of most of them.
+
 | Write | Get |
 |---|---|
 | `tri(x)` | A triangle: softer than the sawtooth, closer to a sine |
@@ -319,3 +321,26 @@ These are in the Originals set. In the editor, choose **Start again from**, then
 | **Euclid** | Rhythms from `%` |
 | **Bell** | FM: a triangle inside a triangle |
 | **Song** | Drums, bass and lead in one equation, near the limit of what fits |
+
+## Advanced: sharing with other players
+
+Classic bytebeat is only `t`, numbers and the operators of the C language. The helpers were made for this module. They're easier to read, and each one costs the module a single step, where the long version takes several. But they only work in this editor, on the module and in its VCV Rack version.
+
+To use one of your equations in another bytebeat player, swap each helper for its plain version:
+
+| Helper | Plain version |
+|---|---|
+| `tri(x)` | `(x & 255) < 128 ? (x & 255) * 2 : 511 - (x & 255) * 2` |
+| `pent(n)` | `[24, 27, 30, 36, 40, 48, 54, 60, 72, 80, 96, 108, 120, 144, 160][n % 15]` |
+| `decay(t, n)` | `255 - (t >> n - 8 & 255)` |
+| `vca(x, level)` | `((x & 255) - 128) * level / 256 + 128` |
+| `gain(x, n)` | `((x & 255) - 128) * n` |
+| `out(sum)` | `min(255, max(0, 128 + sum / 8))` |
+
+- Put brackets around each one when you swap it in, and around whatever you put in place of `x`, `n` or `level`.
+- The plain `vca`, `gain` and `out` need negative numbers, which equations here don't have. They're for other players only.
+- `hash` and `ones` have no short plain version. For noise, many players have `random()`: try `random() * 255` in place of `hash(t)`.
+- Lists start over by themselves here. Elsewhere, write the length: `[4, 5, 6][s % 3]`.
+- `name = value;` steps need commas in some players: `s = t >> 11, t * pent(s)`.
+
+**The other way round,** most classic one-liners paste straight in. Decimals and functions such as `sin()` don't work here: use `tri()` for a smooth wave, and `t * 3 >> 1` for `t * 1.5`.

@@ -136,6 +136,7 @@ footer { margin-top: 36px; }
 .guide li { margin: 6px 0; }
 .guide code { font-family: var(--mono); font-size: .92em; }
 .guide :not(pre) > code { background: var(--hover); border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+.guide td > code { white-space: normal; overflow-wrap: anywhere; }
 .example { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .example pre { margin: 0; padding: 16px; overflow-x: auto; background: var(--hover); line-height: 1.5; }
 .example .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 16px; max-width: none; }

@@ -130,7 +130,23 @@ for (const [, src, name, hash] of examples) {
   const e = await fromHash(hash);
   check(e.src === src && e.name === name, `guide: the link of "${name}" is another equation`);
 }
-console.log(`guide: ${examples.length} examples`);
+// Its plain versions of the helpers, as another (JavaScript) player would run them.
+const plain = Object.fromEntries([...guide.matchAll(/^\| `(\w+)\(([^)]*)\)` \| `([^`]+)` \|$/gm)].map(([, f, args, js]) => [f, new Function(...args.split(', '), 'min', 'max', `return (${js})`)]));
+for (const [f, args] of [['tri', ['t']], ['pent', ['t']], ['decay', ['t', '11']], ['vca', ['t', 't >> 5 & 255']]]) {
+  const p = compile(`${f}(${args})`), r = makeRegs(p);
+  for (let t = 0; t < 30000; t += 7) {
+    const js = plain[f](...args.map((x) => new Function('t', `return ${x}`)(t)), Math.min, Math.max);
+    if ((Math.floor(js) & 255) !== run(p, r, t, 0, 0, 0)) { check(false, `guide: the plain ${f}() differs at t = ${t}`); break; }
+  }
+}
+{
+  const p = compile('out(gain(t, 6) + gain(t * 3, 5))'), r = makeRegs(p);
+  for (let t = 0; t < 2000; ++t) {
+    const js = plain.out(plain.gain(t, 6) + plain.gain(t * 3, 5), Math.min, Math.max);
+    if (Math.abs(js - run(p, r, t, 0, 0, 0)) >= 1) { check(false, `guide: the plain mixer differs at t = ${t}`); break; }
+  }
+}
+console.log(`guide: ${examples.length} examples, ${Object.keys(plain).length} plain versions`);
 
 if (bad) { console.log(`${bad} failure(s)`); process.exit(1); }
 console.log('web tests passed');
