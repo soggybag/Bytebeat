@@ -89,3 +89,16 @@ Next: section 4, the Pico with `bytebeat_hwtest.uf2`.
 - Calibration run on the module (hold FX at power-up): it works.
 - **PITCH tracking:** a sound tuned a little flat of C3; with +1 V into PITCH it moved up to the same amount flat of C4, so 1 V is one octave. Close enough. Only that one octave was checked, and no cents were recorded.
 - Hard to tune to a standard pitch: most bytebeat sounds aren't steady, in-tune notes, so a tuner struggles to read them. The PITCH knob sets the starting pitch freely, so being flat of C at 0 V is not a calibration error.
+
+### 2026-12-28: equations that hear the rack (firmware `70a1508`)
+
+Tested on the module with `Clock test.uf2`, a custom set made with the equation editor:
+
+- **New file plays by itself:** works. The module switches to a newly loaded equation file at power-up.
+- **A/B at power-up:** steps through the sets, to the custom one (STATUS flashes purple).
+- **Clocked tune (ALGO 0), nothing in CLOCK:** plays the same tune as the browser.
+- **CLOCK (`clk`):** works.
+- **RESET:** works.
+- **The other channel (`other`):** works, in free mode.
+
+Not checked yet: the pattern equations (ALGO 8–15), and the CPU load of this firmware, which does a little more work for each sample. Song with all effects on averaged 97 % before the change.
