@@ -102,3 +102,17 @@ Tested on the module with `Clock test.uf2`, a custom set made with the equation 
 - **The other channel (`other`):** works, in free mode.
 
 Not checked yet: the pattern equations (ALGO 8–15), and the CPU load of this firmware, which does a little more work for each sample. Song with all effects on averaged 97 % before the change.
+
+## Unit 2, board v0.1
+
+### 2026-12-28: STATUS LED and assembly
+
+- **3 mm bicolor LED (new batch):** common cathode, with the longest leg in the middle. The **shorter side leg lights red**.
+- **Fitting it:** seen from the panel side with the board upright, the shorter leg goes in the **top** hole (pad 3), the longest in the middle (GND), and the other side leg in the bottom hole (square pad 1).
+- Unit 2 is built.
+
+### 2026-12-28: firmware and calibration
+
+- Module firmware v2.0.0 loaded (this Mac's build, the same as the release apart from its build date).
+- **Calibration run on the module** (hold FX at power-up): it works. No voltages or cents were recorded.
+- Not recorded for this unit: the resistance and first-power readings, the hardware test, and the STATUS colours.
