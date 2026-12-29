@@ -28,4 +28,11 @@ void save(const Settings &s);  // erase + program (~50 ms with core 0's interrup
 // the settings rather than in them, so older firmware still reads the settings (and the calibration).
 extern uint32_t customSeen;
 
+// LED brightness (0..1) and the STATUS LED's balance (0.5 = both colours full, lower = less red, higher = less green).
+// Kept beside the settings for the same reason.
+struct Leds {
+    float brightness = 1.f, balance = 0.5f;
+};
+extern Leds leds;
+
 }  // namespace settings

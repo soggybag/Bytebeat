@@ -61,6 +61,10 @@ Hold **FX** while powering up, then release it.
 1. **ALGO LEDs blink:** unpatch every CV input and press **A/B**. Stores each CV input's 0 V point and PITCH's. (Unpatched jacks read 0 V: their TN lugs are grounded.)
 2. **FX LEDs blink:** patch exactly **+2.000 V** into PITCH (a precise source or a calibrated keyboard / quantizer, checked with a DMM) and press **A/B**. Stores PITCH's volts-per-octave gain.
 
+3. **Every LED on:** the **A** knob sets how bright they are, and **B** the STATUS LED's colour balance: left dims red, right dims green (or blue), the middle leaves both full. Press **A/B** to keep it. For amber when linked, turn B until STATUS looks yellow.
+
+To change only the LEDs, press **FX** twice to skip steps 1 and 2.
+
 **FX** skips a step. STATUS flashes green twice when a step is stored, red when the reading is implausible (nothing is stored then). The serial port prints each step.
 
 ## Hardware test: what it does

@@ -136,7 +136,7 @@ With the hardware test running, read each CV in volts on the serial line. Hold *
 | # | Step | Expected | Measured |
 |---|---|---|---|
 | 6.1 | Flash `bytebeat.uf2` (Pico out of the board, or rack power off while on USB) | | |
-| 6.2 | **Calibrate** (once): hold **FX** while powering up, release. ALGO LEDs blink: unpatch every CV, press **A/B**. FX LEDs blink: patch exactly **+2.000 V** into PITCH (check with the DMM), press **A/B**. **FX** skips a step | STATUS flashes green twice per stored step; red = the reading was implausible (nothing stored). Skip the PITCH step if you have no accurate 2 V | |
+| 6.2 | **Calibrate** (once): hold **FX** while powering up, release. ALGO LEDs blink: unpatch every CV, press **A/B**. FX LEDs blink: patch exactly **+2.000 V** into PITCH (check with the DMM), press **A/B**. Every LED on: **A** knob = brightness, **B** knob = STATUS red/green balance, press **A/B**. **FX** skips a step | STATUS flashes green twice per stored step; red = the reading was implausible (nothing stored). Skip the PITCH step if you have no accurate 2 V | |
 | 6.3 | OUT A and OUT B into a mixer, low level. Turn **ALGO** through all 16 | 16 different bytebeats; the ALGO LEDs count in binary | |
 | 6.4 | **PITCH** | faster / slower; no zipper noise | |
 | 6.5 | **A, B, C** | each changes the pattern | |

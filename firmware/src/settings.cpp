@@ -25,6 +25,14 @@ struct Seen {
     uint32_t magic, crc, check;      // check = ~crc
 };
 constexpr uint32_t kSeenOffset = FLASH_PAGE_SIZE * 2, kSeenMagic = 0x4E454553;  // "SEEN"
+// Then the LED settings.
+struct LedRecord {
+    uint32_t magic;
+    Leds leds;
+    uint32_t sum;
+};
+constexpr uint32_t kLedOffset = kSeenOffset + 64, kLedMagic = 0x5344454C;  // "LEDS"
+static_assert(sizeof(Seen) <= 64 && kLedOffset + sizeof(LedRecord) <= FLASH_PAGE_SIZE * 4);
 static_assert(sizeof(Record) <= kSeenOffset, "settings record too big");
 
 static_assert(sizeof(bytebeat::State) == 100 && offsetof(bytebeat::State, set) == 57);
@@ -57,6 +65,7 @@ bool loadV1(Settings &s) {
     std::memcpy(&r, reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof r);
     if (r.magic != kMagic || r.version != 1 || r.size != sizeof(SettingsV1) || r.sum != checksum(r)) return false;
     s = defaults();
+    s.state.set = bytebeat::Set::GlitchStorm;   // the only set there was
     s.state.linked = r.s.linked;
     s.state.editB = r.s.editB;
     s.state.spread = static_cast<bytebeat::Spread>(r.s.spread % static_cast<int>(bytebeat::Spread::Count));
@@ -72,10 +81,12 @@ bool loadV1(Settings &s) {
 }  // namespace
 
 uint32_t customSeen = 0;
+Leds leds;
 
 Settings defaults() {
     Settings s;
     for (float &z : s.cal.cvZero) z = scale::kCvBias;
+    s.state.set = bytebeat::Set::Originals;   // what a new module starts with
     s.cal.pitchZero = scale::kPitchBias;
     s.cal.pitchPerVolt = -scale::kPitchGain;
     return s;
@@ -85,6 +96,11 @@ bool load(Settings &s) {
     Seen seen;
     std::memcpy(&seen, reinterpret_cast<const void *>(XIP_BASE + kOffset + kSeenOffset), sizeof seen);
     customSeen = seen.magic == kSeenMagic && seen.check == ~seen.crc ? seen.crc : 0;
+    LedRecord l;
+    std::memcpy(static_cast<void *>(&l), reinterpret_cast<const void *>(XIP_BASE + kOffset + kLedOffset), sizeof l);
+    const bool ledsOk = l.magic == kLedMagic && l.sum == checksum(l) && l.leds.brightness >= 0.f && l.leds.brightness <= 1.f &&
+                        l.leds.balance >= 0.f && l.leds.balance <= 1.f;
+    leds = ledsOk ? l.leds : Leds{};
     Record r;
     std::memcpy(static_cast<void *>(&r), reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof r);
     if (r.magic != kMagic || (r.version != kVersion && r.version != 2) || r.size != sizeof(Settings) || r.sum != checksum(r)) {
@@ -111,6 +127,9 @@ void save(const Settings &s) {
     std::memcpy(page, &r, sizeof r);
     const Seen seen{kSeenMagic, customSeen, ~customSeen};
     std::memcpy(page + kSeenOffset, &seen, sizeof seen);
+    LedRecord l{kLedMagic, leds, 0};
+    l.sum = checksum(l);
+    std::memcpy(page + kLedOffset, &l, sizeof l);
     // The whole program runs from SRAM (copy_to_ram), so core 1's audio loop never touches flash and can keep
     // running; only core 0 has to keep its own interrupts off while the flash is busy.
     const uint32_t irq = save_and_disable_interrupts();

@@ -64,6 +64,7 @@ target_link_libraries(bytebeat
     pico_multicore
     hardware_adc
     hardware_flash
+    hardware_pwm
     hardware_spi
     hardware_sync
 )

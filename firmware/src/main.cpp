@@ -12,7 +12,7 @@
 //   LINK at power-up   DC removal on / off (STATUS flashes green = on, red = off)
 //   A/B at power-up    equation set: GlitchStorm -> our own -> custom, if loaded (STATUS flashes green, red, both).
 //                      A newly loaded custom file is chosen by itself, with the same flash
-//   FX at power-up     calibration
+//   FX at power-up     calibration, then LED brightness and colour balance
 // FX itself (tap = next effect, hold = keep it on) is handled in the engine, blinking lights included.
 
 #include <algorithm>
@@ -25,6 +25,7 @@
 #include "bytebeat/engine.h"
 #include "controls.h"
 #include "hardware/gpio.h"
+#include "hardware/pwm.h"
 #include "mcp4822.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
@@ -131,18 +132,45 @@ void core1_audio() {
 const unsigned kAlgoLeds[4] = {pins::kLedAlgo8, pins::kLedAlgo4, pins::kLedAlgo2, pins::kLedAlgo1};
 const unsigned kFxLeds[3] = {pins::kLedDly, pins::kLedXor, pins::kLedBit};
 
+// The LEDs are dimmed with PWM at about 146 kHz, far above hearing. At full brightness a pin just stays on.
+constexpr uint16_t kLedTop = 1023;
+uint16_t g_ledLevel = kLedTop + 1, g_greenLevel = kLedTop + 1, g_redLevel = kLedTop + 1;
+
+void initLed(unsigned pin) {
+    gpio_set_function(pin, GPIO_FUNC_PWM);
+    const unsigned slice = pwm_gpio_to_slice_num(pin);
+    pwm_set_wrap(slice, kLedTop);
+    pwm_set_gpio_level(pin, 0);
+    pwm_set_enabled(slice, true);
+}
+
+// Eyes judge brightness unevenly: the cube makes the knob feel even. Never quite dark.
+void useLedSettings(const settings::Leds &l) {
+    auto level = [&l](float share) {
+        const float x = 0.2f + 0.8f * l.brightness * share;
+        return static_cast<uint16_t>(std::lround(x * x * x * (kLedTop + 1)));
+    };
+    g_ledLevel = level(1.f);
+    g_greenLevel = level(std::min(1.f, 2.f - 2.f * l.balance));
+    g_redLevel = level(std::min(1.f, 2.f * l.balance));
+}
+
+void setLed(unsigned pin, bool on) {
+    pwm_set_gpio_level(pin, !on ? 0 : pin == pins::kLedGreen ? g_greenLevel : pin == pins::kLedRed ? g_redLevel : g_ledLevel);
+}
+
 void showAlgo(int n) {
-    for (int b = 0; b < 4; ++b) gpio_put(kAlgoLeds[b], (n >> (3 - b)) & 1);
+    for (int b = 0; b < 4; ++b) setLed(kAlgoLeds[b], (n >> (3 - b)) & 1);
 }
 
 void showStatus(bool green, bool red) {
-    gpio_put(pins::kLedGreen, green);
-    gpio_put(pins::kLedRed, red);
+    setLed(pins::kLedGreen, green);
+    setLed(pins::kLedRed, red);
 }
 
 void allLeds(bool on) {
-    for (unsigned p : kAlgoLeds) gpio_put(p, on);
-    for (unsigned p : kFxLeds) gpio_put(p, on);
+    for (unsigned p : kAlgoLeds) setLed(p, on);
+    for (unsigned p : kFxLeds) setLed(p, on);
     showStatus(on, on);
 }
 
@@ -192,15 +220,39 @@ void settle(const Calibration &cal, int ms) {
 bool waitEditOrSkip(const Calibration &cal, const unsigned *leds, int nLeds) {
     for (uint32_t t = 0;; ++t) {
         controls::scan(cal, to_ms_since_boot(get_absolute_time()));
-        for (int i = 0; i < nLeds; ++i) gpio_put(leds[i], (t / 250) & 1);
+        for (int i = 0; i < nLeds; ++i) setLed(leds[i], (t / 250) & 1);
         if (controls::edit().pressed) return true;
         if (controls::fx().pressed) return false;
         sleep_ms(1);
     }
 }
 
+// Every LED on, following the A and B knobs. A/B keeps the result (true), FX puts back what was there (false).
+bool adjustLeds(const Calibration &cal) {
+    for (;;) {
+        controls::scan(cal, to_ms_since_boot(get_absolute_time()));
+        const controls::Values &v = controls::values();
+        settings::Leds l;
+        l.brightness = std::min(1.f, std::max(0.f, v.knob[pins::muxA::kA]));
+        const float b = std::min(1.f, std::max(0.f, v.knob[pins::muxA::kB]));
+        l.balance = std::fabs(b - 0.5f) < 0.03f ? 0.5f : b;   // the middle is easy to find
+        useLedSettings(l);
+        allLeds(true);
+        if (controls::edit().pressed) {
+            settings::leds = l;
+            return true;
+        }
+        if (controls::fx().pressed) {
+            useLedSettings(settings::leds);
+            return false;
+        }
+        sleep_ms(1);
+    }
+}
+
 // Hold FX at power-up. Step 1: nothing patched (every CV input at 0 V), press A/B: stores each CV's zero and
-// PITCH's 0 V point. Step 2: exactly +2.000 V into PITCH, press A/B: stores PITCH's gain. FX skips a step.
+// PITCH's 0 V point. Step 2: exactly +2.000 V into PITCH, press A/B: stores PITCH's gain. Step 3: every LED on, the A knob
+// sets the brightness and B the STATUS LED's red / green balance, press A/B to keep them. FX skips a step.
 void calibrate(Settings &s) {
     printf("Calibration. Step 1: unpatch every CV input, then press A/B (FX skips).\n");
     allLeds(false);
@@ -237,6 +289,14 @@ void calibrate(Settings &s) {
             flashStatus(false, true, 4);
         }
     }
+    printf("Step 3: A = LED brightness, B = red / green balance, then press A/B (FX skips).\n");
+    if (adjustLeds(cal)) {
+        changed = true;
+        printf("  LEDs stored: brightness %.2f, balance %.2f\n", static_cast<double>(settings::leds.brightness),
+               static_cast<double>(settings::leds.balance));
+        allLeds(false);
+        flashStatus(true, false, 2);
+    }
     allLeds(false);
     if (changed) settings::save(s);
     printf("Calibration done.\n");
@@ -247,9 +307,9 @@ void calibrate(Settings &s) {
 int main() {
     stdio_init_all();
 
-    for (unsigned p : kAlgoLeds) gpio_init(p), gpio_set_dir(p, GPIO_OUT);
-    for (unsigned p : kFxLeds) gpio_init(p), gpio_set_dir(p, GPIO_OUT);
-    for (unsigned p : {pins::kLedGreen, pins::kLedRed}) gpio_init(p), gpio_set_dir(p, GPIO_OUT);
+    for (unsigned p : kAlgoLeds) initLed(p);
+    for (unsigned p : kFxLeds) initLed(p);
+    for (unsigned p : {pins::kLedGreen, pins::kLedRed}) initLed(p);
     for (unsigned p : {pins::kGateReset, pins::kGateClock}) gpio_init(p), gpio_set_dir(p, GPIO_IN);  // board pull-ups
     for (unsigned p : {pins::kSpare21, pins::kSpare22}) gpio_init(p), gpio_set_dir(p, GPIO_IN), gpio_pull_up(p);
 
@@ -259,6 +319,7 @@ int main() {
 
     Settings s;
     const bool loaded = settings::load(s);
+    useLedSettings(settings::leds);
 
     // Power-up gestures: read the buttons after the debounce has settled.
     settle(s.cal, 30);
@@ -359,12 +420,12 @@ int main() {
         // LEDs.
         if (now < overlayUntil) {
             const int mode = static_cast<int>(readStateCopy().spread);  // ALGO 8 = Offset .. ALGO 1 = Neighbour
-            for (int b = 0; b < 4; ++b) gpio_put(kAlgoLeds[b], b == mode);
+            for (int b = 0; b < 4; ++b) setLed(kAlgoLeds[b], b == mode);
         } else {
             showAlgo(lights & 0xFF);
         }
         const int fx = (lights >> 11) & 7;
-        for (int i = 0; i < 3; ++i) gpio_put(kFxLeds[i], (fx >> (2 - i)) & 1);  // DLY = 4, XOR = 2, BIT = 1
+        for (int i = 0; i < 3; ++i) setLed(kFxLeds[i], (fx >> (2 - i)) & 1);  // DLY = 4, XOR = 2, BIT = 1
         // STATUS: green = editing A, red = editing B, amber = linked; blinks while a knob waits for pickup.
         const bool blinkOff = (lights & (1u << 14)) && ((now / 125) & 1);
         showStatus((lights & (1u << 9)) && !blinkOff, (lights & (1u << 10)) && !blinkOff);

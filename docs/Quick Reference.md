@@ -33,7 +33,7 @@ These controls apply to both channels when linked or only to the selected channe
 
 ## Equation sets
 
-There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). A file you've just loaded is chosen for you. In VCV it's in the right-click menu.
+There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). A new module starts with Originals. A file you've just loaded is chosen for you. In VCV it's in the right-click menu.
 
 **GlitchStorm:** the classic set, noisy and unpredictable. **Originals:** made for this module, more rhythmic and in tune:
 
@@ -138,7 +138,7 @@ Pitch tracks roughly V/Oct but due to the nature of bytebeat algorithms pitches 
 | **Hold A/B 1 s** (free mode) | CVs go to both channels ↔ A only. STATUS flashes purple = both, red = A only |
 | **Hold LINK at power-up** | DC removal on / off. STATUS flashes green = on, red = off |
 | **Hold A/B at power-up** | Next equation set: GlitchStorm → Originals → your custom equations, if loaded. STATUS flashes blue, red or purple |
-| **Hold FX at power-up** | Calibration. ALGO lights blink: unpatch every CV and press A/B. FX lights blink: patch exactly +2.000 V into PITCH and press A/B (FX skips a step) |
+| **Hold FX at power-up** | Calibration. ALGO lights blink: unpatch every CV and press A/B. FX lights blink: patch exactly +2.000 V into PITCH and press A/B. All lights on: **A** knob = brightness, **B** knob = STATUS colour balance, then press A/B. FX skips a step |
 
 Settings are saved 3 s after the last change and come back at power-up.
 
