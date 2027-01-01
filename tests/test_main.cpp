@@ -228,16 +228,17 @@ static void button(Engine& e, float seconds) {
     run(e, 64);
 }
 
-// Tap = next, hold = keep on; the lights are the effect number in binary.
+// Tap = next, hold = keep on. DLY / XOR / BIT = 4 / 2 / 1: every effect has its own lights, two of them neighbours.
 static void testFxButton() {
     Engine e;
     e.init(48000);
     e.state.fx = Fx::Off;
     run(e, 9600);
     CHECK(e.lights().fxBits == 0);
+    const int lit[kNumFx] = {0, 1, 2, 3, 4, 6};
     for (int f = 1; f < kNumFx; f++) {
         button(e, 0.1f);
-        CHECK(e.state.fx == (Fx)f && e.lights().fxBits == f && e.state.fxHeld == 0);
+        CHECK(e.state.fx == (Fx)f && e.lights().fxBits == lit[f] && e.state.fxHeld == 0);
     }
     button(e, 0.1f);
     CHECK(e.state.fx == Fx::Off);

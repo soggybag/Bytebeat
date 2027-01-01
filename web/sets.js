@@ -44,6 +44,77 @@ hit = i * b % c < b ? decay(t, a) : 0;
 note = vca(t * pent(i + s / c % 4) >> 3, hit);
 low = vca(t * 24 >> 4, decay(t, a + 2));
 out(gain(note, 7) + gain(low, 4))`],
+  ['Chirps', [4,9,1], [12,13,16], `// Each step is a bird call, rising or falling. a = sweep, b = step length, c = loop length
+x = t & (1 << b) - 1;
+h = hash((t >> b) % c);
+d = h >> 4 & 1 ? x : (1 << b) - x;
+vca(tri((x * pent(h % 10) >> 2) + (d * d >> a)), decay(t, b))`],
+  ['Gamelan', [9,1,1], [13,14,24], `// A melody on FM bells. a = step length, b = melody, c = metal
+n = pent((t >> a) * b % 11);
+e = decay(t, a);
+vca(tri((t * n >> 3) + (tri(t * n * c >> 5) * e >> 6)), e)`],
+  ['Arcade', [1,9,0], [8,13,31], `// Zaps, jumps, sirens and coins. a = bend, b = step length, c = which game
+x = t & (1 << b) - 1;
+h = hash((t >> b & 7) + 8 * c);
+n = 2 + (h >> 4 & 15);
+g = x * x >> a + 5;
+k = h & 3;
+p = k == 0 ? x * n * 2 - g : k == 1 ? x * n + g : k == 2 ? x * n + tri(x >> a) * 4 : x * pent((x >> b - 2) * 2 + (h >> 4 & 3)) >> 2;
+vca(p & 128 ? 224 : 32, decay(t, b))`],
+  ['Drawbars', [9,1,1], [14,31,12], `// An organ: each bit of b is a drawbar. a = step length, c = melody
+p = t * pent((t >> a) * c % 11);
+m = (b & 1 ? tri(p >> 4) : 128) + (b & 2 ? tri(p >> 3) : 128) + (b & 4 ? tri(p * 3 >> 4) : 128) + (b & 8 ? tri(p >> 2) : 128) + (b & 16 ? tri(p >> 1) : 128);
+vca(out((m - 640) * 4), 96 + (decay(t, a) >> 1))`],
+  ['Tape chop', [10,0,4], [13,31,12], `// A tune cut up: pieces jump, double and run backwards. a = piece length, b = the cut, c = tone
+q = hash((t >> a & 7) + 8 * b);
+u = (q & 3) == 0 ? ~t : q & 4 ? t * 2 : t;
+u = (u & (1 << a) - 1) + ((q >> 4 & 7) << a);
+w = u * pent(u >> a - 1) >> 3;
+w ^ (w >> 1 & u >> c)`],
+  ['Strum', [10,0,0], [14,31,24], `// Chords, one string at a time. a = length, b = which chords, c = how slow the strum
+h = hash((t >> a & 3) + 4 * b);
+r = [24, 32, 36, 27, 40, 48, 54, 64][h & 7];
+d = c << a - 6;
+y = t - d;
+z = y - d;
+out(gain(vca(t * r >> 3, decay(t, a)), 3) + gain(vca(y * r * 3 >> 4, decay(y, a)), 3) + gain(vca(z * r * (h & 8 ? 5 : 7) >> 4, decay(z, a)), 3))`],
+]);
+
+// Spares: four that nearly made it into Originals, the six that Originals 10 to 15 replaced on 2027-01-01, and six of
+// Originals to make 16. Only in the editor.
+const spares = set('spares', [
+  ['Dice kit', [9,0,3], [13,31,16], `// Every step rolls a kick, noise, tone or rest. a = step length, b = the roll, c = loop length
+i = (t >> a) % c;
+h = hash(i + 32 * b);
+k = i ? h & 7 : 0;
+x = t & (1 << a) - 1;
+w = k < 2 ? tri(2048 * x / (x + 500)) : k < 4 ? hash(t >> (h >> 5 & 3)) : k < 7 ? t * pent(h >> 9 & 7) >> 3 & 128 ? 208 : 48 : 128;
+vca(w, decay(t, a - (h >> 3 & 1)))`],
+  ['Phase', [9,1,0], [12,15,16], `// One tune played twice, the second faster, so they drift. a = step, b = tune, c = drift
+s = t >> a & 7;
+u = t * (16 + c) >> 4;
+v = u >> a & 7;
+n = pent((s * b ^ s >> 1) % 10);
+m = pent((v * b ^ v >> 1) % 10);
+out(gain(vca(t * n >> 3, decay(t, a)), 3) + gain(vca(t * m >> 2 & 128 ? 255 : 0, decay(u, a)), 3))`],
+  ['Song 2', [0,0,9], [31,31,12], `// Drums, bass and lead. a = drums, b = tune, c = tempo
+s = t >> c;
+i = s & 15;
+z = ~t & (1 << c) - 1;
+e = z >> c - 8;
+j = a & 7 | 2;
+k = (i * j & 15) < j;
+n = (i & 7) == 4 | i & a >> 3;
+drum = k ? tri(z * z >> c - 1) : n ? hash(t) : 128;
+bass = t * [24, 32, 36, 27, 24, 36, 32, 30][(s >> 4 & 3) + (b & 4)] >> 4 & 127;
+h = hash(i + 16 * b);
+lead = h & 3 ? t * pent(h >> 29) >> 2 & 128 : 64;
+out(gain(vca(drum, e), 7) + gain(vca(bass + lead, e), 5))`],
+  ['Acid', [9,0,1], [12,31,24], `// A squelchy bass line. a = step length, b = the line, c = how far the filter opens
+h = hash((t >> a & 15) + 16 * b);
+e = decay(t, a);
+p = t * pent(h % 8) >> 4 & 255;
+h >> 4 & 3 ? vca(vca(tri(p * (16 + (e * c >> 4)) >> 4), 255 - p), 128 + (e >> 1)) : 128`],
   ['Whistlers', [8, 5, 0], [18, 12, 15], `// t squared never stops rising; aliasing folds it back
 t * t >> a ^ (t * c & t >> b)`],
   ['Bell', [1, 1, 9], [16, 24, 14], `// Two-operator FM. a = carrier, b = modulator
@@ -58,7 +129,7 @@ u = s / (c + 1);
 fast = pent((s * b ^ s >> 2) % 10);
 slow = pent((u * b ^ u >> 2) % 10);
 (t * fast >> 3 & 128) / 2 + (tri(t * slow >> 4) >> 1) + ((t * fast >> 2 & 64) >> 1)`],
-  ['Arcade', [1, 9, 1], [8, 13, 24], `// Every step is a falling zap
+  ['Old arcade', [1, 9, 1], [8, 13, 24], `// Every step is a falling zap
 x = t & (1 << b) - 1;
 h = hash(t >> b & 7) & 7;
 vca(x * (c + h) * 2 - (x * x >> a + 6) & 128 ? 224 : 32, decay(t, b))`],
@@ -72,6 +143,7 @@ n = pent(5 + (ones(s * a & 63) + (s >> 4)) % 8);
 lead = vca(t * n >> 3 & 128 ? 255 : 0, decay(t, c) >> 1);
 out(gain(kick, 6) + gain(snare, 5) + gain(bass, 4) + gain(lead, 4))`],
 ]);
+export const EXTRAS = { name: 'Extras', eqs: [...spares.eqs, ...ORIGINALS.eqs.slice(0, 6)] };
 
 export const GLITCHSTORM = set('GlitchStorm', [
   ['GS 0', [0, 0, 3], [8, 12, 10], '(t & t >> a) + (t | t >> b) & t >> c + 1 | t >> a & t * (t >> b)'],
@@ -98,7 +170,7 @@ export const DRONE = 't * 6';
 
 // Half bytebeat, half written notes and rhythms (patterns.js), several of them both at once. Only in the editor: the
 // module gets it as a custom set.
-const pick = (...names) => ORIGINALS.eqs.filter((e) => names.includes(e.name));
+const pick = (...names) => [...ORIGINALS.eqs, ...spares.eqs].filter((e) => names.includes(e.name));
 const mixed = set('mixed', [
   ['First tune', [9, 0, 0], [13, 8, 8], `// Notes as text. a = step length
 play("c3 e3 g3 c4 | b3 g3 e3 d3", t >> a)`],
@@ -142,7 +214,7 @@ bass = play("c2 c2 eb2 g2", s >> 1);
 lead = vca(scale("c4 minor", (s * b ^ s >> 3) % 9), decay(t, a));
 out(gain(kick, 5) + gain(snare, 3) + gain(bass, 3) + gain(lead, c))`],
 ]);
-export const MIXED = { name: 'Bytebeat + patterns', eqs: [...pick('Plucks', 'Bit count', 'Gray', 'Chords', 'Swarm', 'Talker', 'Whistlers', 'Arcade'), ...mixed.eqs] };
+export const MIXED = { name: 'Bytebeat + patterns', eqs: [...pick('Plucks', 'Bit count', 'Gray', 'Chords', 'Swarm', 'Talker', 'Whistlers', 'Old arcade'), ...mixed.eqs] };
 
 // clk and other need module firmware and a VCV plugin from 2026-12-28 on.
 // Every one follows CLOCK. In all of them a = pulses for each step: 1, 2 or 4. 9 to 15 match the patterns set above.

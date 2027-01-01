@@ -64,20 +64,20 @@ If a Mac build fails because GitHub had no Mac free, choose **Re-run failed jobs
 
 | Control | Does |
 |---|---|
-| **ALGO** | Equation 0–15 (GlitchStorm's set), shown in binary on the 4 LEDs. CV: ±5 V = ±8 steps |
+| **ALGO** | Equation 0–15 of the chosen set (new modules start on Originals), shown in binary on the 4 LEDs. CV: ±5 V = ±8 steps |
 | **PITCH** | How fast `t` runs: 256 Hz – 32.8 kHz. CV: 1 V/oct on top |
 | **A, B, C** | The equation's variables, each mapped to that equation's own range (as GlitchStorm). CV: ±5 V = ±50 % |
 | **SPREAD** | Linked mode: how far channel B departs from A. What it does is a context-menu choice: offset `t` (echo / width), detune (drift), shift A/B/C, or neighbour equation |
 | **LINK** | Tap: linked ↔ free. Going free, both channels start from the current knobs |
 | **A/B** + STATUS LED | Free mode: which channel the knobs edit (STATUS green = A, red = B). Amber = linked. Blinks until each knob passes the channel's stored value (pickup), so switching never jumps |
-| **FX** + DLY / XOR / BIT | **Tap:** next effect, shown in binary (DLY = 4, XOR = 2, BIT = 1; all dark = off). **Hold 0.6 s:** keep it on when you move to another one; hold again to release it. Hold on "off" releases them all |
+| **FX** + DLY / XOR / BIT | **Tap:** next effect, shown on the three lights (all dark = off). **Hold 0.6 s:** keep it on when you move to another one; hold again to release it. Hold on "off" releases them all |
 | | Lights: steady = on while selected; a wink every second = kept on; fast blink = kept on, and a knob hasn't passed its stored value yet |
 | | TIME, AMOUNT and their CVs always control the selected effect. Kept effects hold their own settings. The chain runs in a fixed order: XOR, BIT, filter, gate, DLY |
 | | DLY: lo-fi 8-bit delay, 10 ms – 2 s (a clock division when CLOCK is patched); AMOUNT = mix + feedback. Turning TIME while it plays warps the pitch like tape |
 | | XOR: cross-mod between the channels; TIME picks XOR / AND / OR / ring / minus, AMOUNT crossfades into it |
 | | BIT: TIME = sample-and-hold (1–32 samples), AMOUNT = bits (8 → 1) |
-| | XOR + BIT (3), filter: resonant low-pass; TIME = cutoff (30 Hz – 16 kHz), AMOUNT = resonance |
-| | DLY + BIT (5), low pass gate: AMOUNT = how far open (5 V on its CV opens it fully), TIME = decay (20 ms – 4 s). RESET plucks it. TIME fully down = a plain VCA |
+| | XOR + BIT, filter (FLT): resonant low-pass; TIME = cutoff (30 Hz – 16 kHz), AMOUNT = resonance |
+| | DLY + XOR, low pass gate (LPG): AMOUNT = how far open (5 V on its CV opens it fully), TIME = decay (20 ms – 4 s). RESET plucks it. TIME fully down = a plain VCA |
 | **RESET** | Rising edge: `t` = 0 on both channels |
 | **CLOCK** | Sets the delay time from the clock period |
 | **OUT A / OUT B** | ±5 V. DC removed (menu option); the hardware output is DC-coupled, so its firmware does the same |

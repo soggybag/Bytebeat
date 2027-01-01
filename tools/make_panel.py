@@ -84,6 +84,9 @@ ITEMS = [
     ("out", "OutB", X4[3], 111.5, "OUT B"),
 ]
 
+# Effects that light two neighbouring LEDs: the label sits below, between them. (text, centre x, bottom y)
+PAIR_LABELS = [("LPG", 8.0, 58.0), ("FLT", 14.0, 58.0)]
+
 OUT_BOX = (X4[2] - 6.8, 104.1, X4[3] - X4[2] + 13.6, 12.8)
 
 # ---- pixel font ---------------------------------------------------------------
@@ -141,6 +144,8 @@ def panel_svg(preview=False):
             a(label(text, cx, cy - r - LABEL_GAP, fill=RED if kind == "out" else WHITE))
         if preview:
             a(f'<circle cx="{cx:.3f}" cy="{cy}" r="{r}" fill="#222" stroke="#888" stroke-width="0.2"/>')
+    for text, cx, bottom in PAIR_LABELS:
+        a(label(text, cx, bottom))
     a("</svg>")
     return "\n".join(out) + "\n"
 
@@ -174,6 +179,9 @@ def check_overlaps():
             w = text_width(text, PX)
             b = cy - r - LABEL_GAP
             boxes.append((name + " label", cx - w / 2, b - 7 * PX, cx + w / 2, b))
+    for text, cx, bottom in PAIR_LABELS:
+        w = text_width(text, PX)
+        boxes.append((text + " label", cx - w / 2, bottom - 7 * PX, cx + w / 2, bottom))
     boxes.append(("title", W / 2 - text_width("BYTEBEAT", TITLE_PX) / 2, 6.6 - 7 * TITLE_PX,
                   W / 2 + text_width("BYTEBEAT", TITLE_PX) / 2, 6.6))
     problems = []

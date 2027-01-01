@@ -412,7 +412,8 @@ Lights Engine::lights() const {
     l.editB = state.linked || state.editB;
     const bool kept = (state.fxHeld >> (int)state.fx) & 1;
     const float phase = std::fmod(fxClock_, 1.f);
-    l.fxBits = (uint8_t)state.fx;
+    static constexpr uint8_t kFxLights[kNumFx] = {0, 1, 2, 3, 4, 6};   // the gate is DLY + XOR: neighbours, as printed
+    l.fxBits = kFxLights[(int)state.fx];
     if (state.fx == Fx::Off) {
         if (fxCleared_ && fxClock_ < 0.3f) l.fxBits = 7;
     } else if (kept && !(fxPicked_[0] && fxPicked_[1])) {

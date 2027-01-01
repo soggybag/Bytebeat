@@ -33,7 +33,7 @@ These controls apply to both channels when linked or only to the selected channe
 
 ## Equation sets
 
-There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). A new module starts with Originals. A file you've just loaded is chosen for you. In VCV it's in the right-click menu.
+There are two sets of 16, plus one of your own. Hold **A/B** while powering up to step to the next set: STATUS flashes blue for GlitchStorm, red for Originals, purple for custom equations (if you've loaded some). A new module starts with Originals, in VCV too. A file you've just loaded is chosen for you. In VCV it's in the right-click menu.
 
 **GlitchStorm:** the classic set, noisy and unpredictable. **Originals:** made for this module, more rhythmic and in tune:
 
@@ -49,12 +49,12 @@ There are two sets of 16, plus one of your own. Hold **A/B** while powering up t
 | 7 | **Sync** | Tearing hard-sync sweep | Pitch | Sweep speed | Depth |
 | 8 | **Talker** | A buzz that seems to speak | Pitch | Syllable length | Pattern |
 | 9 | **Euclid** | Notes spread evenly around a loop | Step length | Hits | Steps |
-| 10 | **Whistlers** | Endless rising and falling whistles | Speed | Speed of the tone | Tone |
-| 11 | **Bell** | Metallic FM | Pitch | Metal | Ring time |
-| 12 | **Surf** | Waves of noise and tone | Noise pitch | Wave length | Tone |
-| 13 | **Canon** | A melody against a slower copy | Step length | Melody | How much slower |
-| 14 | **Arcade** | Laser zaps | Fall | Step length | Height |
-| 15 | **Song** | Drums, bass and lead together | Lead | Bass line | Tempo (left = faster) |
+| 10 | **Chirps** | Bird calls | Sweep (left = wilder) | Step length | Steps in the loop |
+| 11 | **Gamelan** | Melody on metal bells | Step length | Melody | How metallic |
+| 12 | **Arcade** | Zaps, jumps, sirens and coins | Bend | Step length | Which game |
+| 13 | **Drawbars** | Organ | Step length | Drawbars (31 mixes) | Melody |
+| 14 | **Tape chop** | A tune cut up and reversed | Piece length | The cut | Tone |
+| 15 | **Strum** | Strummed chords | Chord length | Which chords | How slow the strum |
 
 ### Your own equations
 
@@ -83,16 +83,16 @@ When LINKED mode is on (LINK LED shows purple) pressing A/B changes the SPREAD m
 
 ### The basics
 
-**Tap FX** to step through the effects, then shape the one you're on with **TIME** and **AMOUNT**. All three lights dark means no effect.
+**Tap FX** to step through the effects, then shape the one you're on with **TIME** and **AMOUNT**. All three lights dark means no effect. Labels above the lights are for one light, and labels below are for the two lights beside them. (Panels marked v0.1 don't have LPG and FLT printed. With firmware v2.0.0, the gate lights DLY + BIT.)
 
 | Lights | Effect | TIME | AMOUNT |
 |---|---|---|---|
 | all dark | **Off** | – | – |
 | BIT | **Bitcrush** | Sample-and-hold, 1–32 samples | Bits, 8 down to 1 |
 | XOR | **Cross-mod** of A and B | Type: XOR / AND / OR / ring / minus | Crossfade into the cross-mod |
-| XOR + BIT | **Filter** (low-pass) | Cutoff, 30 Hz – 16 kHz | Resonance |
+| XOR + BIT (**FLT**) | **Filter** (low-pass) | Cutoff, 30 Hz – 16 kHz | Resonance |
 | DLY | **Delay** | 10 ms – 2 s; a clock division when CLOCK is patched | Mix and feedback |
-| DLY + BIT | **Low pass gate** | Decay, 20 ms – 4 s; fully CCW = plain VCA | How far open |
+| DLY + XOR (**LPG**) | **Low pass gate** | Decay, 20 ms – 4 s; fully CCW = plain VCA | How far open |
 
 - **Bitcrush** makes the sound rougher. It's clean with both knobs fully CCW.
 - **Cross-mod** combines the two channels into new patterns. It needs A and B to differ: turn SPREAD up, or use free mode.
@@ -150,7 +150,7 @@ Settings are saved 3 s after the last change and come back at power-up.
 - **Two-voice duet:** free mode, a different ALGO on each channel. Try XOR with AMOUNT halfway.
 - **Crunch:** BIT, AMOUNT up for fewer bits, an LFO into TIME.
 - **Filter sweep:** filter (XOR + BIT), AMOUNT past noon, a slow LFO into TIME.
-- **Plucked notes:** low pass gate (DLY + BIT), AMOUNT fully CCW, TIME at a third. A sequencer's pitch into PITCH and its gate into RESET.
+- **Plucked notes:** low pass gate (DLY + XOR), AMOUNT fully CCW, TIME at a third. A sequencer's pitch into PITCH and its gate into RESET.
 - **Plucks with echo:** set up the delay and hold FX to keep it on, then tap to the low pass gate and patch as above.
 - **Random equations:** a slow random CV into ALGO. Try sequencer or sample and hold into ALGO CV. 
 

@@ -450,8 +450,10 @@ These are in the Originals set. In the editor, choose **Start again from**, then
 | **Bit count** | `ones()` as a composer |
 | **Swarm** | Slightly detuned copies for thickness |
 | **Euclid** | Rhythms from `%` |
-| **Bell** | FM: a triangle inside a triangle |
-| **Song** | Drums, bass and lead in one equation, near the limit of what fits |
+| **Gamelan** | FM: a triangle inside a triangle |
+| **Drums** | Kick, hats and bass in one equation |
+
+**Extras** has ten more that aren't built into the module. **Song 2** is there: drums, bass and lead in one equation, right at the limit of what fits.
 
 ## Advanced: sharing with other players
 

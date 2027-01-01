@@ -16,7 +16,8 @@ namespace bytebeat {
 enum Knob { K_ALGO, K_A, K_B, K_C, K_PITCH, K_CHANNEL_COUNT };   // per-channel knobs (stored per channel when free)
 
 enum class Spread : uint8_t { Offset, Detune, Vars, Neighbour, Count };   // what SPREAD does to B when linked
-// The number is what the DLY / XOR / BIT lights show in binary (4 / 2 / 1), so those three light alone.
+// Bitcrush, cross-mod and delay light BIT, XOR and DLY; the filter lights XOR + BIT, the gate DLY + XOR (Engine::lights).
+// Saved by number: don't reorder.
 enum class Fx : uint8_t { Off, Crush, Xmod, Filter, Delay, Gate, Count };
 constexpr int kNumFx = (int)Fx::Count;
 enum class Set : uint8_t { GlitchStorm, Originals, Custom, Count };       // Custom: from the equation editor page
@@ -42,7 +43,7 @@ struct State {
     uint8_t fxHeld = 0;                       // bit n = effect n stays on when another one is selected
     float fxStored[kNumFx][2] = {{0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}};  // TIME, AMOUNT
     CvTarget cvTarget = CvTarget::Both;
-    Set set = Set::GlitchStorm;
+    Set set = Set::Originals;                 // what a new module starts with
     float stored[2][K_CHANNEL_COUNT] = {{0.f, 0.5f, 0.5f, 0.5f, 0.5f}, {0.f, 0.5f, 0.5f, 0.5f, 0.5f}};
 };
 

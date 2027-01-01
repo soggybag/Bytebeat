@@ -18,7 +18,7 @@ import pcbnew
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from panel_layout import ORIGIN, PANEL_W, PANEL_H, HOLES_X, HOLES_Y, PARTS, FOOT, mp
 
-VERSION = 'V0.1'                    # bump with the main board (buildpcb.py board ID)
+VERSION = 'V0.2'                    # bump with the main board (buildpcb.py board ID)
 CLI = '/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli'
 OUTDIR = 'Front-Panel'
 PCB = os.path.join(OUTDIR, 'Front-Panel.kicad_pcb')
@@ -164,6 +164,8 @@ for kind, name, cx, cy, text in mp.ITEMS:
         box.BooleanSubtract(circle_poly(cx, cy, HOLE['jack'] / 2 + SILK_HOLE + 0.1))
     else:
         label_text(text, cx, bottom, LABEL_SIZE.get(kind, 1.6))
+for text, cx, bottom in mp.PAIR_LABELS:
+    label_text(text, cx, bottom, 1.6)
 add_poly(box)
 
 b.Save(PCB)

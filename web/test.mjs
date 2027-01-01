@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
-import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, EXTRAS } from './sets.js';
 import { PATTERNS, parsePattern } from './patterns.js';
 import { toHash, fromHash } from './share.js';
 import { deflateSync } from 'node:zlib';
@@ -37,13 +37,13 @@ for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
   console.log(s.name, 'load, % of the limit:', s.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
 }
 
-// The set with patterns, on the module's side.
-{
-  check(checkSet(MIXED).eqs.length === 16, 'mixed set');
-  writeFileSync('build/web-test/mixed.uf2', makeUf2(makeImage(MIXED)));
-  const prog = tool('build/web-test/mixed.uf2');
-  MIXED.eqs.forEach((e, k) => check(jsSum(e) === prog[k], `${e.name}: the preview differs from the module`));
-  console.log(MIXED.name, 'load, % of the limit:', MIXED.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
+// The sets that are only in the editor, on the module's side.
+for (const s of [MIXED, EXTRAS]) {
+  check(checkSet(s).eqs.length === 16 && new Set(s.eqs.map((e) => e.name)).size === 16, `${s.name}: 16 different equations`);
+  writeFileSync('build/web-test/editor.uf2', makeUf2(makeImage(s)));
+  const prog = tool('build/web-test/editor.uf2');
+  s.eqs.forEach((e, k) => check(jsSum(e) === prog[k], `${e.name}: the preview differs from the module`));
+  console.log(s.name, 'load, % of the limit:', s.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
 }
 
 {
@@ -57,7 +57,7 @@ for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
   console.log(CLOCKED.name, 'load, % of the limit:', CLOCKED.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
   check(CLOCKED.eqs.length === 16 && CLOCKED.eqs.every((e) => compile(e.src).clk && !compile(e.src).other), 'every clocked equation follows CLOCK');
   check(LISTENING.eqs.every((e) => { const p = compile(e.src); return p.clk || p.other; }), 'listening equations say what they need');
-  check([...ORIGINALS.eqs, ...GLITCHSTORM.eqs, ...MIXED.eqs].every((e) => { const p = compile(e.src); return !p.clk && !p.other; }), 'the other sets play on older firmware');
+  check([...ORIGINALS.eqs, ...GLITCHSTORM.eqs, ...MIXED.eqs, ...EXTRAS.eqs].every((e) => { const p = compile(e.src); return !p.clk && !p.other; }), 'the other sets play on older firmware');
 }
 
 // Patterns against what they mean, worked out here another way: [start, length (steps), note or level] for each event.

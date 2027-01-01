@@ -1,4 +1,4 @@
-// Our own 16 equations (2026-12-26), written from the ideas in viznut's analysis of bytebeat rather than from
+// Our own 16 equations (2026-12-26; 10 to 15 replaced 2027-01-01), written from the ideas in viznut's analysis of bytebeat rather than from
 // existing formulas:
 //   - t * k is a sawtooth at k x (rate / 256). Pitches whose k are in simple ratios sound in tune.
 //   - t >> n is a clock: it counts once every 2^n samples, and every clock made this way stays in time with the
@@ -74,39 +74,49 @@ uint8_t euclid(u32 t, u32 a, u32 b, u32 c) {
     const u32 hit = i * b % c < b ? decay(t, a) : 0;
     return out(gain(vca(t * pent(i + s / c % 4) >> 3, hit), 7) + gain(vca(t * 24 >> 4, decay(t, a + 2)), 4));
 }
-// 10 Whistlers: t squared is a pitch that never stops rising, and aliasing folds it back down. c = tone under it.
-uint8_t whistlers(u32 t, u32 a, u32 b, u32 c) {
-    return (t * t >> a) ^ ((t * c) & (t >> b));
+// 10 Chirps: each step is a bird call, rising or falling. a = how far it sweeps, b = step length, c = steps in the loop.
+uint8_t chirps(u32 t, u32 a, u32 b, u32 c) {
+    const u32 x = t & ((1u << b) - 1), h = hash((t >> b) % c);
+    const u32 d = (h >> 4) & 1 ? x : (1u << b) - x;
+    return vca(tri((x * pent(h % 10) >> 2) + (d * d >> a)), decay(t, b));
 }
-// 11 Bell: two-operator FM. a = carrier, b = modulator, c = how long it rings.
-uint8_t bell(u32 t, u32 a, u32 b, u32 c) {
-    const u32 e = decay(t, c);
-    return vca(tri(t * a + (tri(t * b) * e >> 6)), 64 + (e * 3 >> 2));
+// 11 Gamelan: a melody on two-operator FM bells. a = step length, b = melody, c = modulator, in quarters of the pitch.
+uint8_t gamelan(u32 t, u32 a, u32 b, u32 c) {
+    const u32 n = pent((t >> a) * b % 11), e = decay(t, a);
+    return vca(tri((t * n >> 3) + (tri(t * n * c >> 5) * e >> 6)), e);
 }
-// 12 Surf: noise and a tone trade places. a = noise pitch, b = wave length, c = tone.
-uint8_t surf(u32 t, u32 a, u32 b, u32 c) {
-    const u32 level = tri(t >> b);
-    return vca(hash(t >> a), level) + vca(t * c, 255 - level) - 128;
-}
-// 13 Canon: a melody against itself, c + 1 times slower and an octave down. b = the melody.
-uint8_t canon(u32 t, u32 a, u32 b, u32 c) {
-    auto note = [=](u32 s) { return pent(((s * b) ^ (s >> 2)) % 10); };
-    const u32 s = t >> a;
-    return ((t * note(s) >> 3) & 128) / 2 + (tri(t * note(s / (c + 1)) >> 4) >> 1) + (((t * note(s) >> 2) & 64) >> 1);
-}
-// 14 Arcade: every step is a falling zap from a different height. a = how fast it falls, b = step length, c = height.
+// 12 Arcade: each step falls, rises, warbles or plays a quick arpeggio. a = bend, b = step length, c = which 8 steps.
 uint8_t arcade(u32 t, u32 a, u32 b, u32 c) {
-    const u32 x = t & ((1u << b) - 1), h = hash((t >> b) & 7) & 7;
-    return vca((x * (c + h) * 2 - (x * x >> (a + 6))) & 128 ? 224 : 32, decay(t, b));
+    const u32 x = t & ((1u << b) - 1), h = hash(((t >> b) & 7) + 8 * c), n = 2 + ((h >> 4) & 15), g = x * x >> (a + 5);
+    u32 p;
+    switch (h & 3) {
+        case 0: p = x * n * 2 - g; break;
+        case 1: p = x * n + g; break;
+        case 2: p = x * n + tri(x >> a) * 4; break;
+        default: p = x * pent((x >> (b - 2)) * 2 + ((h >> 4) & 3)) >> 2;
+    }
+    return vca(p & 128 ? 224 : 32, decay(t, b));
 }
-// 15 Song: drums, bass and lead together. a = lead, b = bass line, c = tempo.
-uint8_t song(u32 t, u32 a, u32 b, u32 c) {
-    const u32 s = t >> c, x = t & ((2u << c) - 1);
-    const u32 kick = vca(tri(2048 * x / (x + 500)), decay(t, c + 1));
-    const u32 snare = (s & 3) == 2 ? vca(hash(t >> 1), decay(t, c)) : 128;
-    const u32 bass = vca((t * pent((s >> 2) * b % 5) >> 4), decay(t, c));
-    const u32 lead = vca((t * pent(5 + (ones(s * a & 63) + (s >> 4)) % 8) >> 3) & 128 ? 255 : 0, decay(t, c) >> 1);
-    return out(gain(kick, 6) + gain(snare, 5) + gain(bass, 4) + gain(lead, 4));
+// 13 Drawbars: an organ. Each bit of b is a drawbar: 1, 2, 3, 4 and 8 times the pitch. a = step length, c = melody.
+uint8_t drawbars(u32 t, u32 a, u32 b, u32 c) {
+    static const uint8_t kHarmonic[5] = {1, 2, 3, 4, 8};
+    const u32 p = t * pent((t >> a) * c % 11);
+    u32 m = 0;
+    for (int k = 0; k < 5; k++) m += (b >> k) & 1 ? tri(p * kHarmonic[k] >> 4) - 128 : 0;
+    return vca(out(m * 4), 96 + (decay(t, a) >> 1));
+}
+// 14 Tape chop: a tune cut up, so that pieces jump, double and run backwards. a = piece length, b = the cut, c = tone.
+uint8_t tapeChop(u32 t, u32 a, u32 b, u32 c) {
+    const u32 q = hash(((t >> a) & 7) + 8 * b), r = (q & 3) == 0 ? ~t : q & 4 ? t * 2 : t;
+    const u32 u = (r & ((1u << a) - 1)) + (((q >> 4) & 7) << a), w = u * pent(u >> (a - 1)) >> 3;
+    return w ^ ((w >> 1) & (u >> c));
+}
+// 15 Strum: three-note chords, one string after another. a = chord length, b = which chords, c = how slow the strum.
+uint8_t strum(u32 t, u32 a, u32 b, u32 c) {
+    static const uint8_t kRoot[8] = {24, 32, 36, 27, 40, 48, 54, 64};
+    const u32 h = hash(((t >> a) & 3) + 4 * b), r = kRoot[h & 7], y = t - (c << (a - 6)), z = y - (c << (a - 6));
+    return out(gain(vca(t * r >> 3, decay(t, a)), 3) + gain(vca(y * r * 3 >> 4, decay(y, a)), 3) +
+               gain(vca(z * r * (h & 8 ? 5 : 7) >> 4, decay(z, a)), 3));
 }
 
 }  // namespace
@@ -115,9 +125,9 @@ const Equation kOriginals[kNumEquations] = {
     {pluck, 9, 12, 1, 14, 2, 16},     {bitCount, 8, 12, 1, 7, 5, 12},  {gray, 8, 13, 1, 31, 1, 8},
     {drums, 10, 13, 0, 255, 0, 4},    {chords, 0, 7, 5, 12, 5, 13},    {ratchet, 11, 14, 0, 31, 1, 8},
     {swarm, 1, 12, 4, 11, 1, 40},     {hardSync, 1, 8, 4, 11, 1, 24},  {talker, 1, 6, 8, 13, 1, 31},
-    {euclid, 8, 11, 1, 13, 5, 16},    {whistlers, 8, 18, 5, 12, 0, 15}, {bell, 1, 16, 1, 24, 9, 14},
-    {surf, 0, 6, 4, 10, 1, 15},       {canon, 9, 12, 1, 15, 1, 4},     {arcade, 1, 8, 9, 13, 1, 24},
-    {song, 1, 31, 1, 4, 9, 12},
+    {euclid, 8, 11, 1, 13, 5, 16},    {chirps, 4, 12, 9, 13, 1, 16},  {gamelan, 9, 13, 1, 14, 1, 24},
+    {arcade, 1, 8, 9, 13, 0, 31},     {drawbars, 9, 14, 1, 31, 1, 12}, {tapeChop, 10, 13, 0, 31, 4, 12},
+    {strum, 10, 14, 0, 31, 0, 24},
 };
 
 }  // namespace bytebeat

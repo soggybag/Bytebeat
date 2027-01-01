@@ -185,8 +185,8 @@ struct Bytebeat : Module {
                 for (int k = 0; k < 2; k++)
                     if (json_t* v = json_array_get(a, f * 2 + k)) s.fxStored[f][k] = clamp((float)json_number_value(v), 0.f, 1.f);
         if (json_t* j = json_object_get(root, "cvTarget")) s.cvTarget = (bb::CvTarget)(json_integer_value(j) ? 1 : 0);
-        if (json_t* j = json_object_get(root, "equationSet"))
-            s.set = (bb::Set)clamp((int)json_integer_value(j), 0, (int)bb::Set::Count - 1);
+        json_t* setJ = json_object_get(root, "equationSet");   // missing in patches from when GlitchStorm was the only set
+        s.set = setJ ? (bb::Set)clamp((int)json_integer_value(setJ), 0, (int)bb::Set::Count - 1) : bb::Set::GlitchStorm;
         if (json_t* j = json_object_get(root, "customPath"))
             if (!loadCustom(json_string_value(j))) customPath = json_string_value(j);   // moved: keep the path in the patch
         if (json_t* j = json_object_get(root, "dcBlock")) dcBlock = json_boolean_value(j);
@@ -267,7 +267,7 @@ struct BytebeatWidget : ModuleWidget {
             std::free(path);
         }));
         menu->addChild(createSubmenuItem("Effects kept on", "", [&s](Menu* sub) {
-            const char* names[bb::kNumFx] = {"", "BIT: bitcrush", "XOR: cross-mod", "BIT + XOR: filter", "DLY: delay", "DLY + BIT: low pass gate"};
+            const char* names[bb::kNumFx] = {"", "BIT: bitcrush", "XOR: cross-mod", "BIT + XOR: filter", "DLY: delay", "DLY + XOR: low pass gate"};
             for (int f = 1; f < bb::kNumFx; f++)
                 sub->addChild(createBoolMenuItem(names[f], "", [&s, f]() { return (s.fxHeld >> f) & 1; },
                                                  [&s, f](bool on) { s.fxHeld = on ? s.fxHeld | (1 << f) : s.fxHeld & ~(1 << f); }));

@@ -1,8 +1,8 @@
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, checkSet, checkEquation, LIMITS } from './compiler.js';
 import { toHash, fromHash } from './share.js';
-import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, DRONE } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, EXTRAS, DRONE } from './sets.js';
 
-const SETS = { o: ORIGINALS, g: GLITCHSTORM, m: MIXED, k: CLOCKED, l: LISTENING };
+const SETS = { o: ORIGINALS, g: GLITCHSTORM, m: MIXED, k: CLOCKED, x: EXTRAS, l: LISTENING };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };

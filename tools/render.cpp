@@ -40,6 +40,7 @@ int main() {
     for (int q = 0; q < bytebeat::kNumEquations; q++) {
         bytebeat::Engine e;
         e.init(sr);
+        e.state.set = bytebeat::Set::GlitchStorm;
         e.in.knob[bytebeat::K_ALGO] = (q + 0.5f) / bytebeat::kNumEquations;
         e.in.knob[bytebeat::K_PITCH] = 5.f / 7.f;   // 2^13 = 8192 Hz
         e.in.spread = 0.3f;
@@ -56,7 +57,7 @@ int main() {
     }
     mkdir("build/render/originals", 0755);
     const char* names[] = {"plucks", "bit count", "gray", "drums", "chords", "ratchet", "swarm", "sync", "talker",
-                           "euclid", "whistlers", "bell", "surf", "canon", "arcade", "song"};
+                           "euclid", "chirps", "gamelan", "arcade", "drawbars", "tape chop", "strum"};
     for (int q = 0; q < bytebeat::kNumEquations; q++) {
         std::vector<float> lr;
         DcBlock dl;

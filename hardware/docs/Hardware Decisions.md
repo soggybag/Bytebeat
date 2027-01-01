@@ -16,7 +16,7 @@ The VCV panel (2026-12-01) put the 4 ALGO LEDs 3 mm apart and used lit buttons. 
 
 - Three pot rows at y 18 / 35.5 / 53.5. The Pico 2 lies **across the back**, its pin rows at y 28.28 and 46.06, in the gaps between the pot courtyards, so no front body sits on a socket pin. USB at the left edge.
 - **ALGO LEDs:** a vertical column of four between ALGO and PITCH (8 at the top), 4.0 mm apart. Their courtyards overlap (accepted: the 3 mm LEDs' 3.8 mm rims clear by 0.2 mm; panel web between holes 0.8 mm).
-- **FX LEDs** DLY / XOR / BIT in a row left of TIME, labelled above.
+- **FX LEDs** DLY / XOR / BIT in a row left of TIME, labelled above. Panel v0.2 (2026-12-28) adds LPG (DLY + XOR) and FLT (XOR + BIT) below, between the two lights each one uses. The gate's lights moved from DLY + BIT to make that possible.
 - **Buttons** FX, LINK, A/B in one row; one **red/green STATUS LED** between LINK and A/B replaces the two lit buttons: green = editing A, red = editing B, both (amber) = linked. VCV already showed exactly this on the A/B light, so the LINK light was redundant.
 - Jacks: 3 rows of 4, 13.5 mm apart (as CVSpeak): ALGO A B C CV / PITCH SPREAD TIME AMOUNT CV / RESET CLOCK OUT A OUT B.
 - Power header on the back with its pins in the gap between the 2nd and 3rd jack columns (pins at x 29.23 / 31.77; jack courtyards end at 28.24 and start at 32.76).
@@ -47,8 +47,11 @@ The VCV panel (2026-12-01) put the 4 ALGO LEDs 3 mm apart and used lit buttons. 
 
 ## Before ordering the next board (v0.2)
 
+**Pico 2 stays for V2 (2026-12-29).** The RP2350 won't move onto the main board: at 5 to 50 boards it would save at most about $3 per module (estimate), and it adds layout risk to a board that works. A socketed Pico is also a $5 swap if it fails. Look at it again if there's enough demand to manufacture the module (50 or more), or for USB on the front panel; then design the chip section once for both Bytebeat and CVSpeak.
+
 - [ ] **Confirm the schematic edits of 2026-12-18** (commit `c8cef6d`). D_LED8 (STATUS), its ground symbol, the LED_GREEN label and a few wires were moved by hand and the file was saved in KiCad 10; nobody remembers doing it. On 2026-12-26 the parts and connections matched the ordered v0.1 (`hw-v0.1`) exactly. Look at the area around D_LED8, snap it back to the grid (5 off-grid ERC warnings), then run ERC.
 - [ ] **Update PCB from Schematic** should report no unexpected changes, then run DRC.
+- [ ] **Version:** the front panel already says v0.2 (new LPG / FLT labels; the holes are the same). Change the main board's silkscreen and schematic to match.
 - [ ] Don't rerun `scripts/build_sch.py` without carrying hand edits into it: it overwrites the schematic.
 - [x] **STATUS LED stays 3 mm** (2026-12-26): keep the 3 mm footprint and panel hole. 3 mm parts are ordered; the 5 mm one in unit 1 was only what was on hand.
 - [ ] **Check the 3 mm LEDs when they arrive:** red/green, common cathode, cathode on the middle lead. Test one before soldering.
