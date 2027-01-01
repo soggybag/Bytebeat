@@ -1,7 +1,7 @@
 // Bytebeat bench firmware: runs the module's audio loop on a bare Pico 2 (no board needed) and measures it.
 // Build: `make firmware-bench` -> build/firmware-bench/bytebeat_bench.uf2. Results over USB serial.
 //
-// Core 1 runs exactly the module's per-sample work (engine.process(), DC removal, MCP4822 write) at 40 kHz and
+// Core 1 runs exactly the module's per-sample work (engine.process(), DC removal, MCP4822 write) at 48 kHz and
 // counts CPU cycles per sample with the Cortex-M33 cycle counter. Core 0 steps the engine through every
 // equation x effect x mode (4 linked SPREAD modes + free), 25 ms each, with every knob and CV pushed to
 // extreme or random values, PITCH at the top, a 20 Hz clock and resets on alternate passes. Halfway through each
@@ -37,8 +37,8 @@ namespace bb = bytebeat;
 
 namespace {
 
-constexpr float kSampleRate = 40000.f;
-constexpr unsigned kPeriodUs = 25;
+constexpr float kSampleRate = static_cast<float>(BYTEBEAT_RATE);
+constexpr uint32_t kPeriod = SYS_CLK_HZ / BYTEBEAT_RATE;   // cycles per sample
 constexpr int kFxCases = bb::kNumFx + 1;                      // each effect alone, then all at once
 constexpr int kModes = 5;                                     // Offset, Detune, Vars, Neighbour, free
 constexpr int kScenarios = 16 * kFxCases * kModes;
@@ -82,9 +82,9 @@ void core1_audio() {
     float dcX[2] = {}, dcY[2] = {};
     int n = 0, scn = -1, skip = 0;
     uint32_t gateCount = 0;
-    absolute_time_t next = get_absolute_time();
+    uint32_t next = cycles();
     while (true) {
-        next = delayed_by_us(next, kPeriodUs);
+        next += kPeriod;
         const uint32_t c0 = cycles();
 
         if ((n % bb::Engine::kControlEvery) == 0) {   // as the module: inputs every 32 samples
@@ -99,7 +99,7 @@ void core1_audio() {
                 if (g_seq.load(std::memory_order_relaxed) != s0) continue;
                 if (sNow != scn) {   // a setting that fell behind must not make the next one late
                     e.state = st, scn = sNow, skip = kSkip;
-                    next = delayed_by_us(get_absolute_time(), kPeriodUs);
+                    next = cycles() + kPeriod;
                 }
                 break;
             }
@@ -130,10 +130,10 @@ void core1_audio() {
             g_sumCyc[scn] += dc;
             ++g_count[scn];
         }
-        if (time_reached(next)) {
+        if (static_cast<int32_t>(cycles() - next) >= 0) {
             if (counted) g_late.fetch_add(1, std::memory_order_relaxed), ++g_lateIn[scn];
         } else {
-            busy_wait_until(next);
+            while (static_cast<int32_t>(cycles() - next) < 0) tight_loop_contents();
         }
     }
 }
@@ -207,8 +207,8 @@ int main() {
     sleep_ms(200);
 
     const uint32_t hz = clock_get_hz(clk_sys);
-    const uint32_t budget = hz / 40000;
-    printf("\nBytebeat bench: clk_sys %lu MHz, budget %lu cycles per sample (25 us)\n",
+    const uint32_t budget = hz / BYTEBEAT_RATE;
+    printf("\nBytebeat bench: clk_sys %lu MHz, budget %lu cycles per sample (48 kHz)\n",
            static_cast<unsigned long>(hz / 1000000), static_cast<unsigned long>(budget));
 
     // Flash persistence check.

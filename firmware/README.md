@@ -22,16 +22,16 @@ make firmware-bench    # bare Pico 2 bench
 
 **Flash:** hold BOOTSEL on the Pico, plug in USB, drag the `.uf2` onto the `RP2350` drive. **Serial:** `screen /dev/tty.usbmodem* 115200` (any baud).
 
-Both run from SRAM (`copy_to_ram`). Core 1 runs the audio at 40 kHz; core 0 scans the controls every millisecond, runs the LEDs and buttons, and prints.
+Both run from SRAM (`copy_to_ram`). The module firmware runs the Pico at **192 MHz** (rated 150) with the core at 1.15 V, so 48 kHz leaves 4000 cycles for each sample; the clock settings are `MODULE_CLOCK` in `CMakeLists.txt`. Core 1 runs the audio at 48 kHz; core 0 scans the controls every millisecond, runs the LEDs and buttons, and prints.
 
 ## Bench (`src/bench.cpp`)
 
 It needs only a Pico 2 and USB, and also runs on the Pico in the module (rack power on, OUT A and OUT B unpatched: the noise is loud and random). Flash `bytebeat_bench.uf2`, then open the serial port: nothing runs until a serial monitor connects, so the start is never missed. Flash `bytebeat.uf2` again afterwards. The settings, calibration and custom equations stay as they were.
 
-- **Timing.** Core 1 runs the module's per-sample work (engine, DC removal, DAC write over SPI, which works with nothing attached) at 40 kHz and counts CPU cycles per sample. Core 0 steps through every equation × effect (each alone, then all together) × mode (Offset, Detune, Vars, Neighbour, free): 560 settings, 25 ms each, about 15 s a pass. Knobs and CVs go to extreme or random values. Odd passes put PITCH at the top (+5 V on its CV); even passes run a 20 Hz clock and a reset every 0.5 s. The first 64 samples after each change of setting aren't counted.
+- **Timing.** Core 1 runs the module's per-sample work (engine, DC removal, DAC write over SPI, which works with nothing attached) at 48 kHz and counts CPU cycles per sample. Core 0 steps through every equation × effect (each alone, then all together) × mode (Offset, Detune, Vars, Neighbour, free): 560 settings, 25 ms each, about 15 s a pass. Knobs and CVs go to extreme or random values. Odd passes put PITCH at the top (+5 V on its CV); even passes run a 20 Hz clock and a reset every 0.5 s. The first 64 samples after each change of setting aren't counted.
 - **Passes:** two each for GlitchStorm, Originals and, if a file is loaded, the custom set: about a minute and a half in all.
 - **Flash during audio.** Halfway through each pass it writes the settings sector, as the module does after a change, and counts late samples during the write.
-- **Each pass prints** the average load, the five worst settings (peak cycles, % of the 25 µs budget) and the late samples. `PASS` = no late samples and the worst sample under 70 % of the budget.
+- **Each pass prints** the average load, the five worst settings (peak cycles, % of the 4000-cycle budget) and the late samples. `PASS` = no late samples and the worst sample under 70 % of the budget.
 - **The summary** at the end gives, for each set and effect, the worst sample, the highest average of any one setting, and the late samples. An average over 100 % can't keep up; a peak over 100 % is a late sample. Any key prints it again.
 - **Flash check.** At power-up it saves the settings with DC removal flipped, reads them back, then saves the originals again.
 
@@ -39,8 +39,9 @@ It needs only a Pico 2 and USB, and also runs on the Pico in the module (rack po
 
 The sound and the control logic are the shared engine in `dsp/`, the same code as the VCV plugin, so the module behaves like it. `main.cpp` only connects the engine to the panel, as `src/Bytebeat.cpp` does in VCV.
 
-- **Audio:** 40 kHz, both channels latched together by ~LDAC. The engine's ±1 becomes ±5 V; DC removal (8 Hz high-pass, as VCV's menu option) is on by default.
-- **Knobs:** smoothed, with a 0.3 % dead band so a resting knob doesn't jitter; ALGO has hysteresis so it never flickers between two equations. **CVs** are read every millisecond with light smoothing; PITCH is averaged more for V/oct.
+- **Audio:** 48 kHz, both channels latched together by ~LDAC. The loop works 16 samples (0.33 ms) ahead and core 1's SysTick interrupt sends them on exact ticks: writing each as soon as it was ready moved it by however long its equation took, which was heard as grit. The engine's ±1 becomes ±5 V; DC removal (8 Hz high-pass, as VCV's menu option) is on by default.
+- **Knobs:** smoothed, with a 0.3 % dead band so a resting knob doesn't jitter; ALGO has hysteresis so it never flickers between two equations. **CVs** are read every millisecond and steadied (`steady.h`): converter noise is smoothed hard, a real move passes in a few milliseconds. PITCH is averaged more for V/oct.
+- **Serial** prints every 2 s: the equation; `load`, the average time per sample (% of the time available); the slowest sample; the fewest samples that were ready (of 16); and `dry`, ticks since power-up with none ready, which can be heard. The second line is about settings: whether they loaded at power-up, and how many saves there have been and failed tries.
 - **RESET / CLOCK** are read by the audio loop every sample.
 - **LEDs** as VCV: ALGO = equation number in binary, FX LEDs = effect in binary (see the main README), STATUS green = editing A, red = editing B, amber = linked, blinking while a knob waits for pickup.
 - **Saved in flash** (3 s after the last change): linked / free, which channel is edited, effect, SPREAD mode, CV target, the stored knob values in free mode, DC removal and the calibration. Flash writes don't interrupt the audio (core 1 never touches flash).

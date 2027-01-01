@@ -103,6 +103,30 @@ Tested on the module with `Clock test.uf2`, a custom set made with the equation 
 
 Not checked yet: the pattern equations (ALGO 8–15), and the CPU load of this firmware, which does a little more work for each sample. Song with all effects on averaged 97 % before the change.
 
+### 2027-01-01: cleaner sound, closer to VCV
+
+The module sounded harsher and grittier than the VCV plugin. Three firmware changes, each compared by ear on the module:
+
+- **CV steadying** (`c4f66f3`): an improvement.
+- **Every sample written on an exact clock tick,** still 40 kHz: "sounds pretty good". Before, each was written as soon as it was worked out, so the timing moved with the equation's load.
+- **48 kHz:** a little better again, with a little more detail. Now a lot closer to VCV.
+
+**Load at 48 kHz** (late samples read over USB serial, every effect on):
+
+| Pico clock | Equations | Late samples |
+|---|---|---|
+| 150 MHz | Originals: Strum, Drawbars, Drums | 2 in total, none added during the test |
+| 192 MHz | A custom set, ALGO 2, 9 and 15 | 1 in total, none added during the test |
+
+- The custom set on the module turned out to be the older "Candidates" file, not Extras. If that was the one playing, ALGO 2, 9 and 15 were Dice kit, Acid and Song (1118 of the 1150-cycle limit). Song 2 (1147, ALGO 5 there) is the heaviest.
+- **Song 2, both channels free, 192 MHz, writing each sample on its own tick:** effects off, 2 or 3 late samples a second. All five effects kept on, 40 % of samples late by up to half a sample, but not falling further behind. So the firmware now works 16 samples ahead.
+- **The same with the 16-sample buffer:** load 80.9 % on average, slowest sample 106 %, never fewer than 15 samples ready, none missed. At 150 MHz the same work would be about 104 %. By ear: "sounds great".
+- **192 MHz ran for an hour with no problems.** It is now the standard (the Pico 2 is rated 150 MHz; core at 1.15 V).
+- The six new Originals (ALGO 10–15) work on the module.
+- **Saving settings at 192 MHz** works: every save read back right. A change is saved 3 s after the last one, so switching off sooner loses it.
+- This unit's calibration was found at the factory values (when it was lost isn't known) and was run again: the zeros are stored, the PITCH +2 V step isn't yet.
+- **Not recorded:** cold starts at 192 MHz, and the other unit at 192 MHz.
+
 ## Unit 2, board v0.1
 
 ### 2026-12-28: STATUS LED and assembly

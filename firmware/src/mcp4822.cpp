@@ -43,6 +43,24 @@ void write(uint16_t code_a, uint16_t code_b) {
     gpio_put(pins::kDacLdac, 1);
 }
 
+void startStream() {
+    // 12 MHz: ~CS falls half a clock before the first rising edge = 42 ns (the DAC wants 40).
+    spi_set_baudrate(spi0, 12000000);
+    gpio_set_function(pins::kDacCs, GPIO_FUNC_SPI);
+}
+
+void latch() {
+    gpio_put(pins::kDacLdac, 0);  // low pulse >= 100 ns
+    busy_wait_at_least_cycles(24);
+    gpio_put(pins::kDacLdac, 1);
+}
+
+void latchAndQueue(uint16_t code_a, uint16_t code_b) {
+    latch();
+    spi_get_hw(spi0)->dr = kGain1x | kActive | (code_a & 0x0FFFu);
+    spi_get_hw(spi0)->dr = kChanB | kGain1x | kActive | (code_b & 0x0FFFu);
+}
+
 void shutdown() {
     send(0);
     send(kChanB);

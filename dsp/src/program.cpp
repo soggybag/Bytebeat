@@ -40,12 +40,12 @@ bool CustomSet::load(const uint8_t* image, size_t size) {
         return false;
     const size_t body = sizeof program + h.sourceBytes;
     if (sizeof h + body > size || sizeof h + body > kMaxBytes) return false;
-    uint32_t crc = 0xFFFFFFFFu;
+    uint32_t sum = 0xFFFFFFFFu;
     for (size_t i = 0; i < body; i++) {
-        crc ^= image[sizeof h + i];
-        for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1)));
+        sum ^= image[sizeof h + i];
+        for (int k = 0; k < 8; k++) sum = (sum >> 1) ^ (0xEDB88320u & (0u - (sum & 1)));
     }
-    if (~crc != h.crc) return false;
+    if (~sum != h.crc) return false;
     std::memcpy(program, image + sizeof h, sizeof program);
     for (const Program& p : program)
         if (!checkProgram(p)) return false;

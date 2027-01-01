@@ -47,6 +47,12 @@ pico_add_extra_outputs(bytebeat_hwtest)
 # Keeps each equation operation's own jump to the next one (dsp/src/program.cpp): GCC would merge them again.
 set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../dsp/src/program.cpp PROPERTIES COMPILE_OPTIONS "-fno-gcse;-fno-crossjumping")
 
+# 48 kHz audio with the Pico at 192 MHz (rated 150): 4000 cycles a sample, enough for the heaviest custom equations with
+# every effect on. 12 MHz x 128 = 1536 MHz, / 4 / 2 = 192 MHz. Core voltage 1.15 V instead of 1.10.
+set(MODULE_CLOCK BYTEBEAT_RATE=48000 SYS_CLK_HZ=192000000
+    PLL_SYS_VCO_FREQ_HZ=1536000000 PLL_SYS_POSTDIV1=4 PLL_SYS_POSTDIV2=2
+    SYS_CLK_VREG_VOLTAGE_AUTO_ADJUST=1 SYS_CLK_VREG_VOLTAGE_MIN=VREG_VOLTAGE_1_15)
+
 # The module: the shared dsp/ engine (as the VCV plugin) on the panel.
 set(DSP ${CMAKE_CURRENT_LIST_DIR}/../dsp)
 file(GLOB DSP_SOURCES ${DSP}/src/*.cpp)
@@ -60,6 +66,7 @@ add_executable(bytebeat
 target_include_directories(bytebeat PRIVATE src ${DSP}/include)
 target_compile_options(bytebeat PRIVATE -O2 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter)
 target_link_libraries(bytebeat
+    hardware_exception
     pico_stdlib
     pico_multicore
     hardware_adc
@@ -72,6 +79,7 @@ pico_set_binary_type(bytebeat copy_to_ram)   # required: core 1 keeps running wh
 pico_enable_stdio_usb(bytebeat 1)
 pico_enable_stdio_uart(bytebeat 0)
 pico_set_program_name(bytebeat "Bytebeat")
+target_compile_definitions(bytebeat PRIVATE ${MODULE_CLOCK})
 pico_add_extra_outputs(bytebeat)
 
 # Bench (bare Pico 2, no board): the module's audio loop under every equation / effect / mode, cycle counts and
@@ -82,6 +90,7 @@ add_executable(bytebeat_bench
     src/mcp4822.cpp
     ${DSP_SOURCES}
 )
+target_compile_definitions(bytebeat_bench PRIVATE ${MODULE_CLOCK})
 target_include_directories(bytebeat_bench PRIVATE src ${DSP}/include)
 target_compile_options(bytebeat_bench PRIVATE -O2 -Wall -Wextra -Wdouble-promotion -Wno-unused-parameter)
 target_link_libraries(bytebeat_bench

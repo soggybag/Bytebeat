@@ -9,6 +9,12 @@
 namespace mcp4822 {
 
 void init(unsigned baud_hz = 20000000);       // up to 20 MHz
+// For the module's sample clock: startStream() hands ~CS to the SPI hardware, which raises it after every word, so
+// latchAndQueue() only drops both words in the FIFO (they take about 3 us). They become the output at the next latch. write() doesn't work after startStream().
+void startStream();
+void latchAndQueue(uint16_t code_a, uint16_t code_b);
+void latch();
+
 void write(uint16_t code_a, uint16_t code_b);  // 0..4095 each; latches both with ~LDAC
 void shutdown();                               // both off: outputs switch to ~500k to ground, so OUT A / B sit near +1.05 V
 

@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "hardware/flash.h"
+#include "hardware/structs/qmi.h"
 #include "hardware/sync.h"
 #include "pins.h"
 
@@ -81,6 +82,16 @@ bool loadV1(Settings &s) {
 }  // namespace
 
 uint32_t customSeen = 0;
+uint32_t saves = 0, badWrites = 0;
+bool secondRead = false;
+
+void slowFlash() {
+    // 192 MHz / 6 = 32 MHz, sampled one CPU cycle late: a wide margin for any of the flash chip's read modes.
+    hw_write_masked(&qmi_hw->m[0].timing, (6u << QMI_M0_TIMING_CLKDIV_LSB) | (2u << QMI_M0_TIMING_RXDELAY_LSB),
+                    QMI_M0_TIMING_CLKDIV_BITS | QMI_M0_TIMING_RXDELAY_BITS);
+    (void)qmi_hw->m[0].timing;
+    flash_flush_cache();   // nothing read at the old speed stays behind
+}
 Leds leds;
 
 Settings defaults() {
@@ -92,7 +103,7 @@ Settings defaults() {
     return s;
 }
 
-bool load(Settings &s) {
+static bool read(Settings &s) {
     Seen seen;
     std::memcpy(&seen, reinterpret_cast<const void *>(XIP_BASE + kOffset + kSeenOffset), sizeof seen);
     customSeen = seen.magic == kSeenMagic && seen.check == ~seen.crc ? seen.crc : 0;
@@ -114,7 +125,15 @@ bool load(Settings &s) {
     return true;
 }
 
-void save(const Settings &s) {
+bool load(Settings &s) {
+    const bool first = read(s);
+    slowFlash();
+    const bool second = read(s);
+    secondRead = second && !first;
+    return second;
+}
+
+bool save(const Settings &s) {
     alignas(4) static uint8_t page[FLASH_PAGE_SIZE * 4];
     std::memset(page, 0xFF, sizeof page);
     Record r;
@@ -132,10 +151,17 @@ void save(const Settings &s) {
     std::memcpy(page + kLedOffset, &l, sizeof l);
     // The whole program runs from SRAM (copy_to_ram), so core 1's audio loop never touches flash and can keep
     // running; only core 0 has to keep its own interrupts off while the flash is busy.
-    const uint32_t irq = save_and_disable_interrupts();
-    flash_range_erase(kOffset, FLASH_SECTOR_SIZE);
-    flash_range_program(kOffset, page, sizeof page);
-    restore_interrupts(irq);
+    ++saves;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        const uint32_t irq = save_and_disable_interrupts();
+        flash_range_erase(kOffset, FLASH_SECTOR_SIZE);
+        flash_range_program(kOffset, page, sizeof page);
+        restore_interrupts(irq);
+        slowFlash();
+        if (std::memcmp(page, reinterpret_cast<const void *>(XIP_BASE + kOffset), sizeof page) == 0) return true;
+        ++badWrites;
+    }
+    return false;
 }
 
 }  // namespace settings

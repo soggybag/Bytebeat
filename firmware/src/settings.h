@@ -22,7 +22,17 @@ namespace settings {
 
 Settings defaults();
 bool load(Settings &s);        // false (and s = defaults) if the sector is blank, old or corrupt
-void save(const Settings &s);  // erase + program (~50 ms with core 0's interrupts off). Core 1 must run from RAM.
+
+// Slows flash reads down. The boot ROM sets their speed as a fraction of the CPU clock, chosen for 150 MHz. It puts that
+// back after every write, so call this again before reading.
+void slowFlash();
+extern bool secondRead;        // load() only managed it after slowFlash()
+// Erase + program (~50 ms with core 0's interrupts off), then read back and, if it differs, try again: false if it never
+// took. Core 1 must run from RAM.
+bool save(const Settings &s);
+
+// For the serial readout: saves since power-up, and how many tries didn't read back right.
+extern uint32_t saves, badWrites;
 
 // The crc of the last custom equation file the module switched to, 0 = none. load() reads it and save() writes it, beside
 // the settings rather than in them, so older firmware still reads the settings (and the calibration).

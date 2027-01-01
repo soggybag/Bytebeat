@@ -4,7 +4,8 @@
 // connects it to the panel, as src/Bytebeat.cpp does in VCV.
 //
 // Core 0: scans the controls every 1 ms, handles the buttons, drives the LEDs, saves settings to flash.
-// Core 1: the audio loop at 40 kHz: gates, engine.process(), DC removal, MCP4822.
+// Core 1: the audio at 48 kHz. The loop (gates, engine.process(), DC removal) works a few samples ahead; a timer
+//         interrupt sends them to the MCP4822 on exact ticks.
 //
 // Panel gestures where VCV has a context menu (see firmware/README.md):
 //   A/B while LINKED   next SPREAD mode (Offset, Detune, Vars, Neighbour), shown on the ALGO LEDs for 1.5 s
@@ -25,7 +26,11 @@
 #include "bytebeat/engine.h"
 #include "controls.h"
 #include "hardware/gpio.h"
+#include "hardware/clocks.h"
+#include "hardware/exception.h"
 #include "hardware/pwm.h"
+#include "hardware/structs/m33.h"
+#include "hardware/structs/systick.h"
 #include "mcp4822.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
@@ -36,8 +41,7 @@ namespace bb = bytebeat;
 
 namespace {
 
-constexpr float kSampleRate = 40000.f;
-constexpr unsigned kPeriodUs = 25;              // 1 / 40 kHz
+constexpr float kSampleRate = static_cast<float>(BYTEBEAT_RATE);   // CMakeLists.txt: 192 MHz / 48 kHz = 4000 cycles
 constexpr int kLightsEvery = 64;                // core 1 publishes the lights every 64 samples (1.6 ms)
 constexpr uint32_t kSaveDelayMs = 3000;         // save once nothing has changed for 3 s
 constexpr uint32_t kHoldMs = 1000;              // A/B long press
@@ -56,7 +60,11 @@ std::atomic<bool> g_dcBlock{true};
 std::atomic<uint32_t> g_lights{0};
 std::atomic<uint32_t> g_stateSeq{0};
 bb::State g_stateCopy;
-std::atomic<uint32_t> g_late{0};
+
+// For the serial readout: how hard core 1 works.
+std::atomic<uint32_t> g_dry{0};                  // ticks with no sample ready: these can be heard
+std::atomic<uint32_t> g_fewest{UINT32_MAX};      // fewest samples ready at a tick since the last print
+std::atomic<uint32_t> g_busy{0}, g_samples{0}, g_slowest{0};   // cycles spent, samples made, the slowest sample
 
 uint32_t packLights(const bb::Lights &l) {
     return l.algo | (l.linked << 8) | (l.editA << 9) | (l.editB << 10) | (static_cast<uint32_t>(l.fxBits) << 11) |
@@ -66,6 +74,24 @@ uint32_t packLights(const bb::Lights &l) {
 // ---- Core 1: audio -----------------------------------------------------------------------------------------
 bb::Engine g_engine;  // owned by core 1 once it starts
 
+// Samples made but not yet sent, as code A | code B << 16. Equations take longer on some samples than on others; with
+// these in hand a slow one doesn't come out late. 16 samples = 0.33 ms.
+constexpr uint32_t kAhead = 16;
+volatile uint32_t g_ring[kAhead], g_made = 0, g_sent = 0;   // core 1 only: the loop writes g_made, the tick g_sent
+
+void audioTick() {
+    const uint32_t ready = g_made - g_sent;
+    if (ready < g_fewest.load(std::memory_order_relaxed)) g_fewest.store(ready, std::memory_order_relaxed);
+    if (ready) {
+        const uint32_t s = g_ring[g_sent % kAhead];
+        g_sent = g_sent + 1;
+        mcp4822::latchAndQueue(static_cast<uint16_t>(s), static_cast<uint16_t>(s >> 16));
+    } else {
+        mcp4822::latch();   // the sample before is still to come out; nothing to follow it
+        g_dry.store(g_dry.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    }
+}
+
 void core1_audio() {
     bb::Engine &e = g_engine;
     uint32_t seenLink = g_evLink, seenEdit = g_evEdit, seenSpread = g_evSpread,
@@ -73,9 +99,22 @@ void core1_audio() {
     const float dcK = std::exp(-2.f * 3.14159265f * 8.f / kSampleRate);  // 8 Hz high-pass, as VCV's DC removal
     float dcX[2] = {}, dcY[2] = {};
     int n = 0;
-    absolute_time_t next = get_absolute_time();
+    m33_hw->demcr |= 1u << 24;      // TRCENA: turn on the DWT cycle counter, for the readout (each core has its own)
+    m33_hw->dwt_ctrl |= 1u;         // CYCCNTENA
+    mcp4822::startStream();
+    bool ticking = false;
     while (true) {
-        next = delayed_by_us(next, kPeriodUs);
+        if (g_made - g_sent == kAhead) {
+            if (!ticking) {   // the first samples are ready: start the sample clock, this core's SysTick
+                ticking = true;
+                exception_set_exclusive_handler(SYSTICK_EXCEPTION, audioTick);
+                systick_hw->rvr = clock_get_hz(clk_sys) / BYTEBEAT_RATE - 1;
+                systick_hw->cvr = 0;
+                systick_hw->csr = 7;   // CPU clock, interrupt, on
+            }
+            while (g_made - g_sent == kAhead) tight_loop_contents();
+        }
+        const uint32_t began = m33_hw->dwt_cyccnt;
 
         if ((n % bb::Engine::kControlEvery) == 0) {  // the engine reads its inputs every 32 samples anyway
             for (;;) {
@@ -112,7 +151,8 @@ void core1_audio() {
             const int c = scale::kDacZeroCode - static_cast<int>(std::lround(2000.f * y[i]));
             code[i] = static_cast<uint16_t>(c < 0 ? 0 : c > 4095 ? 4095 : c);
         }
-        mcp4822::write(code[0], code[1]);
+        g_ring[g_made % kAhead] = code[0] | static_cast<uint32_t>(code[1]) << 16;
+        g_made = g_made + 1;
 
         if (++n >= kLightsEvery * bb::Engine::kControlEvery) n = 0;
         if ((n % kLightsEvery) == 0) {
@@ -123,8 +163,10 @@ void core1_audio() {
             g_stateSeq.fetch_add(1, std::memory_order_release);  // even: done
         }
 
-        if (time_reached(next)) g_late.fetch_add(1, std::memory_order_relaxed);
-        else busy_wait_until(next);
+        const uint32_t took = m33_hw->dwt_cyccnt - began;   // ticks in between included
+        g_busy.store(g_busy.load(std::memory_order_relaxed) + took, std::memory_order_relaxed);
+        g_samples.store(g_samples.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        if (took > g_slowest.load(std::memory_order_relaxed)) g_slowest.store(took, std::memory_order_relaxed);
     }
 }
 
@@ -445,7 +487,22 @@ int main() {
 
         if (now >= nextPrint) {
             nextPrint = now + 2000;
-            printf("eq %d  late %lu\n", static_cast<int>(lights & 0xFF), static_cast<unsigned long>(g_late.load()));
+            static uint32_t busy0 = 0, samples0 = 0;
+            const uint32_t busy = g_busy, samples = g_samples, made = samples - samples0;
+            const float pc = 100.f * kSampleRate / static_cast<float>(clock_get_hz(clk_sys));   // of a sample's time
+            printf("eq %d  load %.1f%%  slowest %.0f%%  fewest ready %lu of %lu  dry %lu\n", static_cast<int>(lights & 0xFF),
+                   static_cast<double>(made ? pc * static_cast<float>(busy - busy0) / static_cast<float>(made) : 0.f),
+                   static_cast<double>(pc * static_cast<float>(g_slowest.exchange(0))),
+                   static_cast<unsigned long>(g_fewest.exchange(UINT32_MAX)), static_cast<unsigned long>(kAhead),
+                   static_cast<unsigned long>(g_dry.load()));
+            busy0 = busy, samples0 = samples;
+            const bb::State st = readStateCopy();
+            const bool waiting = !sameState(st, saved);
+            printf("  start %s%s%s  %s  fx %d kept %02x  saves %lu bad %lu%s\n", loaded ? "saved" : "DEFAULTS",
+                   settings::secondRead ? " (2nd read)" : "", s.cal.pitchPerVolt == -scale::kPitchGain ? " UNCALIBRATED" : "",
+                   st.linked ? "linked" : "free", static_cast<int>(st.fx), static_cast<unsigned>(st.fxHeld),
+                   static_cast<unsigned long>(settings::saves), static_cast<unsigned long>(settings::badWrites),
+                   waiting ? "  (change not saved yet)" : "");
         }
         sleep_ms(1);
     }
