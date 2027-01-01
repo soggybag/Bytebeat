@@ -103,9 +103,29 @@ Tested on the module with `Clock test.uf2`, a custom set made with the equation 
 
 Not checked yet: the pattern equations (ALGO 8–15), and the CPU load of this firmware, which does a little more work for each sample. Song with all effects on averaged 97 % before the change.
 
+### 2027-01-01: new firmware and calibration
+
+- Firmware `fa029c5` loaded (48 kHz, 192 MHz, output buffer; see unit 2). Runs well: 33–36 % load on the equations read, no samples missed, every save read back right.
+- PITCH was found at the factory value, so the calibration was run again: a measured value is now stored.
+- **Sounds the same as unit 2.**
+
+## Unit 2, board v0.1
+
+### 2026-12-28: STATUS LED and assembly
+
+- **3 mm bicolor LED (new batch):** common cathode, with the longest leg in the middle. The **shorter side leg lights red**.
+- **Fitting it:** seen from the panel side with the board upright, the shorter leg goes in the **top** hole (pad 3), the longest in the middle (GND), and the other side leg in the bottom hole (square pad 1).
+- Unit 2 is built.
+
+### 2026-12-28: firmware and calibration
+
+- Module firmware v2.0.0 loaded (this Mac's build, the same as the release apart from its build date).
+- **Calibration run on the module** (hold FX at power-up): it works. No voltages or cents were recorded.
+- Not recorded for this unit: the resistance and first-power readings, the hardware test, and the STATUS colours.
+
 ### 2027-01-01: cleaner sound, closer to VCV
 
-The module sounded harsher and grittier than the VCV plugin. Three firmware changes, each compared by ear on the module:
+The module sounded harsher and grittier than the VCV plugin. Three firmware changes, each compared by ear on unit 2:
 
 - **CV steadying** (`c4f66f3`): an improvement.
 - **Every sample written on an exact clock tick,** still 40 kHz: "sounds pretty good". Before, each was written as soon as it was worked out, so the timing moved with the equation's load.
@@ -124,19 +144,5 @@ The module sounded harsher and grittier than the VCV plugin. Three firmware chan
 - **192 MHz ran for an hour with no problems.** It is now the standard (the Pico 2 is rated 150 MHz; core at 1.15 V).
 - The six new Originals (ALGO 10–15) work on the module.
 - **Saving settings at 192 MHz** works: every save read back right. A change is saved 3 s after the last one, so switching off sooner loses it.
-- This unit's calibration was found at the factory values (when it was lost isn't known) and was run again: the zeros are stored, the PITCH +2 V step isn't yet.
-- **Not recorded:** cold starts at 192 MHz, and the other unit at 192 MHz.
-
-## Unit 2, board v0.1
-
-### 2026-12-28: STATUS LED and assembly
-
-- **3 mm bicolor LED (new batch):** common cathode, with the longest leg in the middle. The **shorter side leg lights red**.
-- **Fitting it:** seen from the panel side with the board upright, the shorter leg goes in the **top** hole (pad 3), the longest in the middle (GND), and the other side leg in the bottom hole (square pad 1).
-- Unit 2 is built.
-
-### 2026-12-28: firmware and calibration
-
-- Module firmware v2.0.0 loaded (this Mac's build, the same as the release apart from its build date).
-- **Calibration run on the module** (hold FX at power-up): it works. No voltages or cents were recorded.
-- Not recorded for this unit: the resistance and first-power readings, the hardware test, and the STATUS colours.
+- This unit's calibration was found at the factory values (when it was lost isn't known) and was run again: the zeros are stored. The PITCH +2 V step was done again afterwards.
+- **Not recorded:** cold starts at 192 MHz, on either unit.
