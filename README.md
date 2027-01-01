@@ -55,7 +55,7 @@ make panel      # res/Bytebeat.svg + src/panel_layout.hpp from tools/make_panel.
 
 GitHub Actions ([`build.yml`](.github/workflows/build.yml)) runs the tests and builds the firmware and all four plugins whenever the code changes on `main`. To publish a release:
 
-1. Set `"version"` in `plugin.json` (e.g. `2.0.1`). The first number stays 2, to match Rack 2.
+1. Set `"version"` in `plugin.json` (e.g. `2.0.1`). The first number stays 2, to match Rack 2. Add what changed to [CHANGELOG.md](CHANGELOG.md) under the same number: it becomes the release notes.
 2. Commit, then `git tag v2.0.1 && git push origin main v2.0.1`.
 
 If a Mac build fails because GitHub had no Mac free, choose **Re-run failed jobs** on the run's page.

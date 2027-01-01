@@ -109,7 +109,7 @@ Not checked yet: the pattern equations (ALGO 8–15), and the CPU load of this f
 - PITCH was found at the factory value, so the calibration was run again: a measured value is now stored.
 - **Sounds the same as unit 2.**
 - **Dragging the firmware file onto the RP2350 drive erased the settings and the calibration** (v2.0.0 too; `picotool load` doesn't). The SDK's dummy block at 0x10FFFF00 wraps around the 4 MB flash onto the settings sector. Moved one sector lower, and every build now checks the file. Tried here: the old file started on defaults, the new one kept the settings (LINK off).
-- The old file's test erased this unit's calibration, so it has to be run once more.
+- Calibrated again, then the new file dragged on once more: the calibration survived.
 
 ## Unit 2, board v0.1
 
@@ -147,4 +147,4 @@ The module sounded harsher and grittier than the VCV plugin. Three firmware chan
 - The six new Originals (ALGO 10–15) work on the module.
 - **Saving settings at 192 MHz** works: every save read back right. A change is saved 3 s after the last one, so switching off sooner loses it.
 - This unit's calibration was found at the factory values (when it was lost isn't known) and was run again: the zeros are stored. The PITCH +2 V step was done again afterwards.
-- **Not recorded:** cold starts at 192 MHz, on either unit.
+- **Cold starts at 192 MHz:** fine on both units.

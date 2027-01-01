@@ -1,7 +1,7 @@
 {
   "slug": "Bytebeat",
   "name": "Bytebeat",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "license": "GPL-3.0-or-later",
   "brand": "Super-Freq",
   "author": "Mitchell Hudson",
@@ -11,7 +11,7 @@
   "manualUrl": "https://github.com/soggybag/Bytebeat/blob/main/docs/Quick%20Reference.md",
   "sourceUrl": "https://github.com/soggybag/Bytebeat",
   "donateUrl": "",
-  "changelogUrl": "",
+  "changelogUrl": "https://github.com/soggybag/Bytebeat/blob/main/CHANGELOG.md",
   "modules": [
     {
       "slug": "Bytebeat",

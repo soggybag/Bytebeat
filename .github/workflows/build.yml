@@ -138,6 +138,20 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Write the release notes
+        run: |
+          # This version's part of CHANGELOG.md, then how to install.
+          awk -v v="## ${GITHUB_REF_NAME#v}" '/^## /{on = ($0 == v); next} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has nothing for $GITHUB_REF_NAME"; exit 1; }
+          cat >> notes.md <<'EOF'
+          ## Install
+
+          **VCV Rack:** download the `.vcvplugin` file for your system: `mac-arm64` (Apple Silicon), `mac-x64` (Intel Mac), `win-x64` or `lin-x64`. In Rack, choose **Help → Open user folder**, put the file in the folder there whose name starts with `plugins-`, and restart Rack.
+
+          **Module:** turn the rack off. Hold BOOTSEL on the Pico while you plug its USB cable into your computer, then drag `bytebeat.uf2` onto the RP2350 drive. Your settings, calibration and custom equations stay as they are.
+
+          **Your own equations:** write them on the [equation editor page](https://soggybag.github.io/Bytebeat/).
+          EOF
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
@@ -146,11 +160,4 @@ jobs:
             artifacts/*.vcvplugin
             artifacts/bytebeat.uf2
           fail_on_unmatched_files: true
-          body: |
-            The Bytebeat plugin for VCV Rack 2, and the firmware for the Eurorack module.
-
-            **VCV Rack:** download the `.vcvplugin` file for your system: `mac-arm64` (Apple Silicon), `mac-x64` (Intel Mac), `win-x64` or `lin-x64`. In Rack, choose **Help → Open user folder**, put the file in the folder there whose name starts with `plugins-`, and restart Rack.
-
-            **Module:** turn the rack off. Hold BOOTSEL on the Pico while you plug its USB cable into your computer, then drag `bytebeat.uf2` onto the RP2350 drive. Your settings, calibration and custom equations stay as they are.
-
-            **Your own equations:** write them on the [equation editor page](https://soggybag.github.io/Bytebeat/).
+          body_path: notes.md
