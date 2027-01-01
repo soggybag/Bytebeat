@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "../firmware/src/steady.h"
 #include "bytebeat/engine.h"
 #include "bytebeat/equations.h"
 
@@ -467,7 +468,36 @@ static void testFxChain() {
             }
 }
 
+// The module's CV steadying: quiet at rest, quick when the CV really moves.
+static void testSteady() {
+    const float quiet = 0.002f;
+    std::srand(1);
+    auto noise = [] { return 0.0016f * ((float)std::rand() / (float)RAND_MAX - 0.5f); };   // +-0.8 mV: one ADC step
+    float was = 1.f, now = 1.f, held = 1.f;
+    double wasSq = 0, nowSq = 0;
+    int moves = 0;
+    for (int i = 0; i < 20000; i++) {
+        const float x = 1.f + noise();
+        was += (x - was) * 0.5f;
+        now = steady::smooth(now, x, quiet);
+        const float h = steady::hold(held, now, 0.0012f);
+        if (h != held) moves++;
+        held = h;
+        wasSq += (double)((was - 1.f) * (was - 1.f)), nowSq += (double)((now - 1.f) * (now - 1.f));
+    }
+    std::printf("CV noise left at rest: %.0f%% of before, %d moves when held\n", 100. * std::sqrt(nowSq / wasSq), moves);
+    CHECK(nowSq < wasSq * 0.16);
+    CHECK(moves == 0);
+    // A 1 V step at PITCH (0.33 V at the ADC): within 7 cents in 10 ms, under a cent in 100 ms.
+    float y = 1.f;
+    for (int i = 0; i < 10; i++) y = steady::smooth(y, 1.33f, quiet);
+    CHECK(std::fabs(y - 1.33f) < 0.33f * 0.07f);
+    for (int i = 0; i < 90; i++) y = steady::smooth(y, 1.33f, quiet);
+    CHECK(std::fabs(y - 1.33f) < 0.33f / 1200.f);
+}
+
 int main() {
+    testSteady();
     testEquationsSafe();
     testEquationsMove();
     testOriginals();

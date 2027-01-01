@@ -7,6 +7,7 @@
 #include "hardware/gpio.h"
 #include "pico/time.h"
 #include "pins.h"
+#include "steady.h"
 
 namespace controls {
 
@@ -21,7 +22,9 @@ bool g_first = true;
 
 constexpr float kKnobAlpha = 0.15f;      // ~6 ms time constant at a 1 kHz scan
 constexpr float kKnobDeadband = 0.003f;  // ~0.3 % of travel: ignore ADC noise on a resting knob
-constexpr float kCvAlpha = 0.5f;         // CVs: light smoothing only, they may be modulating
+constexpr float kCvQuiet = 0.003f;       // ADC volts (25 mV at the jack): smaller differences are smoothed as noise
+constexpr float kPitchQuiet = 0.002f;    // ADC volts (6 mV at the jack, 7 cents)
+constexpr float kCvHold = 0.01f;         // volts at the jack: a quarter of one step of A, B or C
 constexpr int kDebounceScans = 5;        // 5 ms
 
 float adcVolts(unsigned input, int n) {
@@ -72,10 +75,13 @@ void scan(const Calibration &cal, uint32_t nowMs) {
         if (g_first || std::fabs(x - g_v.knob[k]) > kKnobDeadband || x == 0.f || x == 1.f) g_v.knob[k] = x;
     }
     for (int c = 0; c < 7; ++c) {
-        g_v.rawCv[c] = g_first ? cvV[c] : g_v.rawCv[c] + (cvV[c] - g_v.rawCv[c]) * kCvAlpha;
-        g_v.cv[c] = (cal.cvZero[c] - g_v.rawCv[c]) / scale::kCvGain;  // inverting stage, nominal gain
+        g_v.rawCv[c] = g_first ? cvV[c] : steady::smooth(g_v.rawCv[c], cvV[c], kCvQuiet);
+        const float volts = (cal.cvZero[c] - g_v.rawCv[c]) / scale::kCvGain;  // inverting stage, nominal gain
+        // TIME and AMOUNT aren't held: an envelope has to close the gate all the way.
+        const bool held = c != pins::muxB::kTime && c != pins::muxB::kAmount;
+        g_v.cv[c] = held && !g_first ? steady::hold(g_v.cv[c], volts, kCvHold) : volts;
     }
-    g_v.rawPitch = g_first ? pitchV : g_v.rawPitch + (pitchV - g_v.rawPitch) * kCvAlpha;
+    g_v.rawPitch = g_first ? pitchV : steady::smooth(g_v.rawPitch, pitchV, kPitchQuiet);
     g_v.pitchCv = (g_v.rawPitch - cal.pitchZero) / cal.pitchPerVolt;
     g_first = false;
 

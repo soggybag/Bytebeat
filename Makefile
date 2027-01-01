@@ -56,11 +56,11 @@ RACK_PLUGINS := $(RACK_USER_DIR_MAC)/plugins-mac-arm64
 
 .PHONY: web web-test web-serve test test-ubsan render panel panel-preview vcv-link firmware firmware-hwtest firmware-bench
 
-$(DESKTOP)/tests: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
+$(DESKTOP)/tests: tests/test_main.cpp firmware/src/steady.h $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -o $@ tests/test_main.cpp $(DSP_SRC)
 
-$(DESKTOP)/tests-ubsan: tests/test_main.cpp $(DSP_SRC) $(DSP_HDR)
+$(DESKTOP)/tests-ubsan: tests/test_main.cpp firmware/src/steady.h $(DSP_SRC) $(DSP_HDR)
 	@mkdir -p $(@D)
 	$(DESKTOP_CXX) $(DESKTOP_CXXFLAGS) -O1 -g -fsanitize=undefined,address -fno-sanitize-recover=undefined -o $@ tests/test_main.cpp $(DSP_SRC)
 

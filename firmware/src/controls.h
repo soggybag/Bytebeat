@@ -1,6 +1,7 @@
 #pragma once
 // Panel controls on core 0: the two 74HC4051 muxes (8 knobs, 7 CVs), PITCH, and the three buttons.
-// Knobs are smoothed with a small dead band (no flicker when untouched); CVs are calibrated to volts.
+// Knobs are smoothed with a small dead band (no flicker when untouched); CVs are steadied (steady.h) and calibrated
+// to volts.
 
 #include <cstdint>
 
