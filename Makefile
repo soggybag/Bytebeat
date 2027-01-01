@@ -104,14 +104,17 @@ PICO_SDK ?= $(if $(wildcard sdk/pico-sdk),$(CURDIR)/sdk/pico-sdk,$(abspath ../CV
 firmware:
 	cmake -S firmware -B build/firmware -DPICO_SDK_PATH=$(PICO_SDK)
 	cmake --build build/firmware -j8 --target bytebeat
+	python3 tools/check_uf2.py build/firmware/bytebeat.uf2
 
 firmware-hwtest:
 	cmake -S firmware -B build/firmware-hwtest -DPICO_SDK_PATH=$(PICO_SDK)
 	cmake --build build/firmware-hwtest -j8 --target bytebeat_hwtest
+	python3 tools/check_uf2.py build/firmware-hwtest/bytebeat_hwtest.uf2
 
 firmware-bench:
 	cmake -S firmware -B build/firmware-bench -DPICO_SDK_PATH=$(PICO_SDK)
 	cmake --build build/firmware-bench -j8 --target bytebeat_bench
+	python3 tools/check_uf2.py build/firmware-bench/bytebeat_bench.uf2
 
 panel-preview:
 	python3 tools/make_panel.py --preview

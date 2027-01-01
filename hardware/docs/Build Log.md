@@ -108,6 +108,8 @@ Not checked yet: the pattern equations (ALGO 8–15), and the CPU load of this f
 - Firmware `fa029c5` loaded (48 kHz, 192 MHz, output buffer; see unit 2). Runs well: 33–36 % load on the equations read, no samples missed, every save read back right.
 - PITCH was found at the factory value, so the calibration was run again: a measured value is now stored.
 - **Sounds the same as unit 2.**
+- **Dragging the firmware file onto the RP2350 drive erased the settings and the calibration** (v2.0.0 too; `picotool load` doesn't). The SDK's dummy block at 0x10FFFF00 wraps around the 4 MB flash onto the settings sector. Moved one sector lower, and every build now checks the file. Tried here: the old file started on defaults, the new one kept the settings (LINK off).
+- The old file's test erased this unit's calibration, so it has to be run once more.
 
 ## Unit 2, board v0.1
 

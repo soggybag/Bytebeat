@@ -25,6 +25,11 @@ set(CMAKE_CXX_STANDARD 17)
 
 pico_sdk_init()
 
+# The SDK puts a dummy block first in each .uf2 (erratum RP2350-E10), at 0x10FFFF00: the end of a 16 MB flash. On the Pico
+# 2's 4 MB that wraps around to the last sector, where the settings are, so dragging the file onto the RP2350 drive erased
+# the calibration. One sector lower, nothing is stored. tools/check_uf2.py checks it.
+set(E10_BLOCK "--abs-block;0x10ffef00")
+
 # Hardware test (bring-up): LEDs, buttons, gates, knobs, CVs, PITCH, DAC.
 add_executable(bytebeat_hwtest
     src/hwtest.cpp
@@ -42,6 +47,7 @@ pico_set_binary_type(bytebeat_hwtest copy_to_ram)   # no flash-cache stalls in t
 pico_enable_stdio_usb(bytebeat_hwtest 1)            # debug text over USB serial
 pico_enable_stdio_uart(bytebeat_hwtest 0)           # GP0/GP1 are LEDs
 pico_set_program_name(bytebeat_hwtest "Bytebeat HW test")
+set_target_properties(bytebeat_hwtest PROPERTIES PICOTOOL_EXTRA_UF2_ARGS "${E10_BLOCK}")
 pico_add_extra_outputs(bytebeat_hwtest)
 
 # Keeps each equation operation's own jump to the next one (dsp/src/program.cpp): GCC would merge them again.
@@ -80,6 +86,7 @@ pico_enable_stdio_usb(bytebeat 1)
 pico_enable_stdio_uart(bytebeat 0)
 pico_set_program_name(bytebeat "Bytebeat")
 target_compile_definitions(bytebeat PRIVATE ${MODULE_CLOCK})
+set_target_properties(bytebeat PROPERTIES PICOTOOL_EXTRA_UF2_ARGS "${E10_BLOCK}")
 pico_add_extra_outputs(bytebeat)
 
 # Bench (bare Pico 2, no board): the module's audio loop under every equation / effect / mode, cycle counts and
@@ -104,4 +111,5 @@ pico_set_binary_type(bytebeat_bench copy_to_ram)
 pico_enable_stdio_usb(bytebeat_bench 1)
 pico_enable_stdio_uart(bytebeat_bench 0)
 pico_set_program_name(bytebeat_bench "Bytebeat bench")
+set_target_properties(bytebeat_bench PROPERTIES PICOTOOL_EXTRA_UF2_ARGS "${E10_BLOCK}")
 pico_add_extra_outputs(bytebeat_bench)
