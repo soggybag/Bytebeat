@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
-import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, EXTRAS } from './sets.js';
+import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, EXTRAS, WAVEFORMS } from './sets.js';
 import { PATTERNS, parsePattern } from './patterns.js';
 import { toHash, fromHash } from './share.js';
 import { deflateSync } from 'node:zlib';
@@ -38,7 +38,7 @@ for (const [s, first] of [[ORIGINALS, 0], [GLITCHSTORM, 16]]) {
 }
 
 // The sets that are only in the editor, on the module's side.
-for (const s of [MIXED, EXTRAS]) {
+for (const s of [MIXED, EXTRAS, WAVEFORMS]) {
   check(checkSet(s).eqs.length === 16 && new Set(s.eqs.map((e) => e.name)).size === 16, `${s.name}: 16 different equations`);
   writeFileSync('build/web-test/editor.uf2', makeUf2(makeImage(s)));
   const prog = tool('build/web-test/editor.uf2');
@@ -57,7 +57,26 @@ for (const s of [MIXED, EXTRAS]) {
   console.log(CLOCKED.name, 'load, % of the limit:', CLOCKED.eqs.map((e) => Math.round(100 * compile(e.src).cycles / LIMITS.cycles)).join(' '));
   check(CLOCKED.eqs.length === 16 && CLOCKED.eqs.every((e) => compile(e.src).clk && !compile(e.src).other), 'every clocked equation follows CLOCK');
   check(LISTENING.eqs.every((e) => { const p = compile(e.src); return p.clk || p.other; }), 'listening equations say what they need');
-  check([...ORIGINALS.eqs, ...GLITCHSTORM.eqs, ...MIXED.eqs, ...EXTRAS.eqs].every((e) => { const p = compile(e.src); return !p.clk && !p.other; }), 'the other sets play on older firmware');
+  check([...ORIGINALS.eqs, ...GLITCHSTORM.eqs, ...MIXED.eqs, ...EXTRAS.eqs, ...WAVEFORMS.eqs].every((e) => { const p = compile(e.src); return !p.clk && !p.other; }), 'the other sets play on older firmware');
+}
+
+// The waveforms: every setting sounds, every knob does something, and at their plainest all play the same note.
+for (const e of WAVEFORMS.eqs) {
+  const p = compile(e.src), r = makeRegs(p), at = (t, k) => run(p, r, t, ...k);
+  const wave = (k) => Array.from({ length: 4096 }, (_, i) => at(i * 5, k));
+  const spread = (w) => { const m = w.reduce((x, y) => x + y) / w.length; return Math.sqrt(w.reduce((x, y) => x + (y - m) ** 2, 0) / w.length); };
+  const mid = e.lo.map((lo, k) => Math.round((lo + e.hi[k]) / 2));
+  for (let a = 0; a <= 5; ++a) for (let b = e.lo[1]; b <= e.hi[1]; ++b) for (let c = e.lo[2]; c <= e.hi[2]; c += 2)
+    if (spread(wave([a, b, c])) < 20) check(false, `${e.name}: too quiet at ${a} ${b} ${c}`);
+  for (let k = 0; k < 3; ++k) {
+    const next = mid.slice(); next[k] = e.hi[k];
+    const u = wave(mid), v = wave(next);
+    check(u.filter((x, i) => Math.abs(x - v[i]) > 1).length > 100, `${e.name}: knob ${'ABC'[k]} does nothing`);
+  }
+  const plain = [0, { Pulse: 8, Steps: 16, Noise: 5, 'Random wave': 1, AM: 8 }[e.name] ?? e.lo[1], e.name === 'Interval' || e.name === 'Chord' ? 0 : e.lo[2]];
+  const note = (k, size) => { for (let t = 0; t < 2048; ++t) if (at(t, k) !== at(t + size, k)) return false; return true; };
+  if (!['Supersaw', 'Chord'].includes(e.name)) check(note(plain, 256) && !note(plain, 128), `${e.name}: one cycle isn't 256 of t`);
+  if (!['Supersaw', 'Chord'].includes(e.name)) check(note([3, ...plain.slice(1)], 32), `${e.name}: a isn't octaves`);
 }
 
 // Patterns against what they mean, worked out here another way: [start, length (steps), note or level] for each event.

@@ -455,6 +455,15 @@ These are in the Originals set. In the editor, choose **Start again from**, then
 
 **Extras** has ten more that aren't built into the module. **Song 2** is there: drums, bass and lead in one equation, right at the limit of what fits.
 
+## Playing it as a VCO
+
+Choose **Start again from**, then **Waveforms (VCO)** for 16 plain oscillator waves: saw, triangle, pulse, sine, detuned saws, intervals, chords, hard sync, FM and more. Patch a keyboard or sequencer into PITCH, which follows 1 V/oct.
+
+- **A** is the octave in all of them. B and C change the sound, such as the pulse width or the detune.
+- **Tune it** with the PITCH knob and a tuner. There's no marked C.
+- **For high notes, turn PITCH up before A.** Each step of A plays the wave in half as many steps, so it gets grittier. PITCH doesn't, but with A at 0 it stops at 750 Hz, about F#5. Above that, raise A.
+- **Two voices:** in free mode, each channel has its own wave, octave and tuning.
+
 ## Advanced: sharing with other players
 
 Classic bytebeat is only `t`, numbers and the operators of the C language. The helpers were made for this module. They're easier to read, and each one costs the module a single step, where the long version takes several. But they only work in this editor, on the module and in its VCV Rack version.

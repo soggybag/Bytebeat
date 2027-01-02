@@ -165,6 +165,77 @@ export const GLITCHSTORM = set('GlitchStorm', [
   ['GS 15', [0, 0, 3], [8, 12, 10], 't & 4 << a ? t >> b >> 3 : t >> c | (t & 3 << b ? t << 1 : t)'],
 ]);
 
+// Plain oscillator waves, to play the module as a VCO. In all of them a = octaves up, and one cycle is 256 of t, so they
+// stay in tune with each other. A cycle has 256 steps at a = 0 and only 8 at a = 5: PITCH goes higher with less grit.
+export const WAVEFORMS = set('Waveforms', [
+  ['Saw', [0, 0, 0], [5, 4, 12], `// b = level of a second saw, c = how far it is detuned
+p = t << a;
+out(gain(p, 8 - b) + gain(p + (p * c >> 10), b))`],
+  ['Triangle', [0, 0, 0], [5, 16, 4], `// b = folds it over for more overtones, c = an octave below
+p = t << a;
+k = 8 + b;
+out(gain(tri(64 + (tri(p) * k >> 4) - k * 8), 8 - c) + gain(tri(p >> 1), c))`],
+  ['Pulse', [0, 1, 0], [5, 14, 12], `// b = width (8 = square), c = the width sways by itself
+p = t << a;
+w = min(224, b * 16 + (tri(t >> 6) * c >> 4));
+(p & 255) < w ? 224 : 32`],
+  ['Sine', [0, 0, 0], [5, 4, 4], `// b = an octave up, c = an octave and a fifth up
+p = t << a;
+x = tri(p);
+y = tri(p * 2);
+z = tri(p * 3);
+x = x * x * (765 - 2 * x) >> 16;
+y = y * y * (765 - 2 * y) >> 16;
+z = z * z * (765 - 2 * z) >> 16;
+out(gain(x, 4) + gain(y, b) + gain(z, c))`],
+  ['Morph', [0, 1, 0], [5, 15, 12], `// b = falling saw, triangle, rising saw. c = drives it towards a square
+x = t << a & 255;
+k = b * 16;
+y = x < k ? x * 255 / k : (255 - x) * 255 / (256 - k);
+out(gain(y, 8 + c * 4))`],
+  ['Sub saw', [0, 0, 0], [5, 3, 3], `// A saw over squares. b = one octave down, c = two
+p = t << a;
+out(gain(p, 4) + gain(p >> 1 & 128 ? 255 : 0, b) + gain(p >> 2 & 128 ? 255 : 0, c))`],
+  ['Supersaw', [0, 1, 0], [5, 16, 2], `// Four saws. b = detune, c = level of the detuned ones
+p = t << a;
+d = p * b;
+out(gain(p, 8 - c * 2) + gain(p + (d >> 10), c) + gain(p - (d >> 11), c) + gain(p - (d >> 10), c))`],
+  ['Interval', [0, 0, 0], [5, 7, 8], `// Two saws. b = unison, 2nd, minor 3rd, 3rd, 4th, 5th, 6th, 7th. c = balance
+p = t << a;
+q = p + (p * [0, 32, 51, 64, 85, 128, 171, 224][b] >> 8);
+out(gain(p, 8 - c) + gain(q, c))`],
+  ['Chord', [0, 0, 0], [5, 7, 3], `// b = major, minor, sus2, sus4, maj7, min7, dim, power. c = bass
+p = t << a;
+x = p + (p * [64, 51, 32, 85, 64, 51, 51, 128][b] >> 8);
+y = p + (p * [128, 128, 128, 128, 224, 199, 106, 255][b] >> 8);
+out(gain(p, 2) + gain(x, 2) + gain(y, 2) + gain(p >> 1 & 128 ? 255 : 0, c))`],
+  ['Hard sync', [0, 0, 0], [5, 48, 16], `// A saw restarted by another. b = how much faster it runs, c = a slow sweep
+(t << a & 255) * (16 + b + (tri(t >> 7) * c >> 5)) >> 4`],
+  ['FM', [0, 0, 1], [5, 24, 8], `// Two sines. b = depth, c = the modulator's pitch: 1, 2, 3 ... times
+p = t << a;
+x = tri(p * c);
+m = x * x * (765 - 2 * x) >> 16;
+y = tri(p + (m * b >> 3));
+y * y * (765 - 2 * y) >> 16`],
+  ['AM', [0, 1, 0], [5, 24, 16], `// A triangle fading another. b = its pitch in eighths (8 = the same), c = depth
+p = t << a;
+vca(tri(p), 255 - (tri(p * b >> 3) * c >> 4))`],
+  ['Formant', [0, 1, 0], [5, 16, 16], `// A vowel-like buzz. b = brightness, c = it opens and closes by itself
+p = t << a & 255;
+vca(tri(p * (b * 16 + (tri(t >> 7) * c >> 3)) >> 4), 255 - p)`],
+  ['Steps', [0, 2, 0], [5, 16, 8], `// A wave in b stairs. c = from saw to triangle
+p = t << a;
+x = ((p & 255) * b >> 8) * 255 / (b - 1);
+y = (tri(p) * b >> 8) * 255 / (b - 1);
+out(gain(x, 8 - c) + gain(y, c))`],
+  ['Random wave', [0, 0, 1], [5, 63, 4], `// b picks one of 64 waves made of random steps. c = more, shorter steps
+p = t << a & 255;
+hash((p >> 6 - c) + b * 64)`],
+  ['Noise', [0, 4, 0], [5, 13, 8], `// Noise that repeats. b = loop: 5 plays the note, longer is noisier. c = mix in a saw
+p = t << a;
+out(gain(hash(p >> 3 & (1 << b) - 1), 8 - c) + gain(p, c))`],
+]);
+
 // What `other` hears in a preview when nothing else is chosen.
 export const DRONE = 't * 6';
 
