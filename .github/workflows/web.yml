@@ -6,7 +6,7 @@ name: Equation editor page
 on:
   push:
     branches: [main]
-    paths: ["web/**", "dsp/**", "tools/run_set.cpp", "tools/make_guide.mjs", "docs/Writing Equations.md", "Makefile", ".github/workflows/web.yml"]
+    paths: ["web/**", "dsp/**", "tools/run_set.cpp", "tools/make_guide.mjs", "docs/Writing Equations.md", "docs/Functions.md", "Makefile", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:

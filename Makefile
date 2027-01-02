@@ -72,7 +72,8 @@ $(DESKTOP)/render: tools/render.cpp $(DSP_SRC) $(DSP_HDR)
 web:
 	@mkdir -p build/web
 	cp web/*.html web/*.css web/*.js build/web/
-	node tools/make_guide.mjs build/web/guide.html
+	node tools/make_guide.mjs 'docs/Writing Equations.md' build/web/guide.html
+	node tools/make_guide.mjs docs/Functions.md build/web/functions.html
 
 web-serve: web
 	python3 -m http.server 8124 --bind 127.0.0.1 --directory build/web

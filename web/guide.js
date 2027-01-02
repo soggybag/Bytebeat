@@ -1,35 +1,27 @@
-// The guide page's examples: a Play button for each, and a slider for each knob it uses. The equation comes from the
+// The examples of the guide and the function reference: a Play button for each, and a slider for each knob it uses. The equation comes from the
 // example's own link to the editor (web/share.js).
 import { compile } from './compiler.js';
 import { fromHash } from './share.js';
 import { DRONE } from './sets.js';
+import { startSound, stopSound, whenStopped } from './sound.js';
 
 const RATE = 8192;   // steps of t per second, as the guide says and the editor starts with
 const drone = { progB: compile(DRONE), knobsB: { a: 0, b: 0, c: 0 } };
 const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-let audio, node, starting = false, current = null;
+let node, starting = false, current = null;
 
 function toast(text) {
   const t = document.getElementById('toast');
   t.textContent = text; t.hidden = false;
   setTimeout(() => { t.hidden = true; }, 5000);
 }
-async function sound() {
-  audio ??= new AudioContext();
-  if (!node) {
-    await audio.audioWorklet.addModule('player.js');
-    node = new AudioWorkletNode(audio, 'bytebeat', { numberOfInputs: 0, outputChannelCount: [1] });
-    // As the editor: off with the DC, and not too loud.
-    node.connect(new BiquadFilterNode(audio, { type: 'highpass', frequency: 12 })).connect(new GainNode(audio, { gain: 0.3 })).connect(audio.destination);
-  }
-  await audio.resume();
-}
 function stop() {
   if (!current) return;
   current.button.textContent = 'Play';
   current = null;
-  audio.suspend();
+  stopSound();
 }
+whenStopped(stop);
 
 for (const box of document.querySelectorAll('.example')) {
   const controls = box.querySelector('.controls'), link = controls.querySelector('a');
@@ -69,8 +61,8 @@ for (const box of document.querySelectorAll('.example')) {
     if (current === example) { stop(); return; }
     starting = true;
     try {
-      stop();
-      await sound();
+      if (current) { current.button.textContent = 'Play'; current = null; }   // the sound goes straight on to this one
+      node = await startSound();
       node.port.postMessage({ prog, knobs, ...drone, restart: true });
       current = example;
       button.textContent = 'Stop';

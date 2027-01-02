@@ -1,9 +1,9 @@
-// docs/Writing Equations.md -> the guide page of the equation editor: node tools/make_guide.mjs out.html
+// docs/Writing Equations.md and docs/Functions.md -> pages of the equation editor: node tools/make_guide.mjs in.md out.html
 // Only the Markdown that guide uses. A line "<!--web: ...-->" replaces the paragraph after it on the page.
 // web/guide.js adds the Play buttons; without it, each example is still a link to the editor.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const md = readFileSync(new URL('../docs/Writing Equations.md', import.meta.url), 'utf8');
+const md = readFileSync(process.argv[2], 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const SITE = 'https://soggybag.github.io/Bytebeat/';
 const inline = (s) => s.split(/(`[^`]+`)/).map((part) => (part[0] === '`' && part.length > 1 ? `<code>${esc(part.slice(1, -1))}</code>`
@@ -11,6 +11,11 @@ const inline = (s) => s.split(/(`[^`]+`)/).map((part) => (part[0] === '`' && par
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, url) => `<a href="${url.replace(SITE, './')}">${text}</a>`))).join('');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+const about = process.argv[2].includes('Functions')
+  ? { line: 'Everything you can call in an equation, with examples to play.', other: ['guide.html', 'Guide'],
+    description: 'Every function of the Bytebeat equation editor: what it does, what it takes, and an example to play.' }
+  : { line: 'How the maths changes the sound.', other: ['functions.html', 'Functions'],
+    description: 'How each piece of maths changes the sound of a bytebeat equation, with examples to play.' };
 const lines = md.split('\n'), out = [], contents = [];
 let title = '', web = null, i = 0;
 const block = (test) => { const got = []; while (i < lines.length && test(lines[i])) got.push(lines[i++]); return got; };
@@ -47,12 +52,12 @@ while (i < lines.length) {
   }
 }
 
-writeFileSync(process.argv[2], `<!DOCTYPE html>
+writeFileSync(process.argv[3], `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
-<meta name="description" content="How each piece of maths changes the sound of a bytebeat equation, with examples to play.">
+<meta name="description" content="${esc(about.description)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -60,8 +65,8 @@ writeFileSync(process.argv[2], `<!DOCTYPE html>
 <main>
 <section class="panel" aria-label="Contents">
   <h1>${esc(title)}</h1>
-  <p>How the maths changes the sound.</p>
-  <a class="button" href="./">Equation editor</a>
+  <p>${esc(about.line)}</p>
+  <p class="links"><a class="button" href="./">Equation editor</a> <a class="button" href="${about.other[0]}">${about.other[1]}</a></p>
   <nav aria-label="On this page"><ul>${contents.join('')}</ul></nav>
 </section>
 <article class="work guide">

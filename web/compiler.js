@@ -11,6 +11,9 @@ const OPS = ['move', '+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>
 const CODE = Object.fromEntries(OPS.map((n, i) => [n, i]));
 const FUNCS = { pent: 1, tri: 1, vca: 2, decay: 2, hash: 1, ones: 1, gain: 2, out: 1, min: 2, max: 2 };
 
+/** Every name that can be called, for the test that the reference has them all. */
+export const FUNCTIONS = [...Object.keys(FUNCS), ...Object.keys(PATTERNS)];
+
 // Processor cycles on the module per operation, counted from the compiled firmware (Runner::run), not measured.
 const CYCLES = {
   '/': 28, '%': 31, '<<': 22, '>>': 22, '<': 21, '>': 21, '<=': 21, '>=': 21, '==': 21, '!=': 21, select: 23, table: 33,

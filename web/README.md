@@ -14,7 +14,8 @@ Published at https://soggybag.github.io/Bytebeat/ by `.github/workflows/web.yml`
 - `share.js`: links with an equation or a set packed in after the `#` (nothing is sent to a server)
 - `guide.html`: made from `docs/Writing Equations.md` by `tools/make_guide.mjs`; `guide.js` plays its examples. If you
   change an example there, paste its new link from the editor too (`make web-test` checks they match)
-- `player.js`: the preview's audio. `app.js`: the page and the library (kept in the browser's local storage)
+- `functions.html`: the function reference, made the same way from `docs/Functions.md`
+- `sound.js`: starts and stops the sound, with what iPhones need. `player.js`: the preview's audio. `app.js`: the page and the library (kept in the browser's local storage)
 
 An equation becomes a short list of operations on 32-bit unsigned numbers (`dsp/include/bytebeat/program.h`), which the
 module interprets. There are no jumps and each file is checked when the module starts, so a bad file is ignored.

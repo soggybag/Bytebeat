@@ -4,6 +4,7 @@ A two-channel bytebeat Eurorack module, and the same module for VCV Rack. The so
 
 - **[Equation editor](https://soggybag.github.io/Bytebeat/):** write your own equations in a browser, hear them, and load them into the module or VCV Rack.
 - **[Writing bytebeat equations](https://soggybag.github.io/Bytebeat/guide.html):** a guide with examples to play.
+- **[Function reference](https://soggybag.github.io/Bytebeat/functions.html):** everything you can call in an equation, each with an example.
 - **[Quick Reference](docs/Quick%20Reference.md):** the controls and the built-in equations.
 
 ## Install

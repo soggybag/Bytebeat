@@ -1,12 +1,23 @@
 /* The module's panel: red with cream lettering. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --red: #c4312a; --deep: #9c211c; --cream: #f3efe4;
-  --bg: light-dark(#ffffff, #171514); --ink: light-dark(#1b1817, #f1eeeb);
-  --soft: light-dark(#6a6260, #aaa19d); --line: light-dark(#dcd6d3, #3b3634);
-  --field: light-dark(#ffffff, #221f1e); --hover: light-dark(#f5f1ef, #2a2624);
-  --accent: light-dark(#b72a24, #ff8d80);
+  --bg: #ffffff; --ink: #1b1817;
+  --soft: #6a6260; --line: #dcd6d3;
+  --field: #ffffff; --hover: #f5f1ef;
+  --accent: #b72a24;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@supports (color: light-dark(#fff, #000)) {
+  :root {
+    color-scheme: light dark;
+    --red: #c4312a; --deep: #9c211c; --cream: #f3efe4;
+    --bg: light-dark(#ffffff, #171514); --ink: light-dark(#1b1817, #f1eeeb);
+    --soft: light-dark(#6a6260, #aaa19d); --line: light-dark(#dcd6d3, #3b3634);
+    --field: light-dark(#ffffff, #221f1e); --hover: light-dark(#f5f1ef, #2a2624);
+    --accent: light-dark(#b72a24, #ff8d80);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
 }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; }
@@ -111,6 +122,11 @@ footer { margin-top: 36px; }
   #knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 }
 @media (max-width: 640px) {
+  /* Play stays in reach while you scroll and edit. */
+  .play { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--red); border-top: 1px solid #fff; }
+  #picture { margin-bottom: 18px; }
+  .work { padding-bottom: 110px; }
+  #toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .top { flex-wrap: wrap; }
   .top .grow { flex-basis: 100%; }
   .columns { grid-template-columns: minmax(0, 1fr); }
@@ -125,6 +141,7 @@ footer { margin-top: 36px; }
 .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 6px; font-weight: 700; text-decoration: none; }
 .panel .button { background: #fff; color: #1b1817; }
 .panel .button:hover { background: var(--cream); }
+.panel .links { display: flex; flex-wrap: wrap; gap: 8px; }
 .panel nav ul { list-style: none; margin: 20px 0 0; padding: 0; }
 .panel nav a { display: block; padding: 8px 0; text-decoration: none; }
 .panel nav a:hover { text-decoration: underline; }

@@ -183,7 +183,7 @@ t * t >> a
 
 ## The built-in helpers
 
-These are our own additions, not standard bytebeat. [Advanced: sharing with other players](#advanced-sharing-with-other-players) has a plain version of most of them.
+These are our own additions, not standard bytebeat. The [function reference](https://soggybag.github.io/Bytebeat/functions.html) has an example to play for each one. [Advanced: sharing with other players](#advanced-sharing-with-other-players) has a plain version of most of them.
 
 | Write | Get |
 |---|---|

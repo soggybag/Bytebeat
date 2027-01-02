@@ -1,5 +1,6 @@
 import { compile, run, makeRegs, makeImage, makeUf2, readUf2, checkSet, checkEquation, LIMITS } from './compiler.js';
 import { toHash, fromHash } from './share.js';
+import { startSound, stopSound, whenStopped } from './sound.js';
 import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, EXTRAS, WAVEFORMS, DRONE } from './sets.js';
 
 const SETS = { o: ORIGINALS, g: GLITCHSTORM, m: MIXED, k: CLOCKED, x: EXTRAS, w: WAVEFORMS, l: LISTENING };
@@ -108,31 +109,20 @@ function draw() {
 }
 
 // ---- sound ----
-let audio, node, playing = false, starting = false;
+let node, playing = false, starting = false;
+function showPlaying(now) { playing = now; $('play').textContent = now ? 'Stop' : 'Play'; draw(); }
 async function togglePlay() {
   if (starting) return;
-  if (playing) { playing = false; audio.suspend(); } else {
-    starting = true;
-    try {
-      if (!node) {
-        audio = new AudioContext();
-        await audio.audioWorklet.addModule('player.js');
-        node = new AudioWorkletNode(audio, 'bytebeat', { numberOfInputs: 0, outputChannelCount: [1] });
-        node.port.onmessage = ({ data }) => { if (playing) { playT = data; requestAnimationFrame(draw); } };
-        // Off with the DC, and not too loud: raw bytebeat is as loud as sound gets.
-        node.connect(new BiquadFilterNode(audio, { type: 'highpass', frequency: 12 })).connect(new GainNode(audio, { gain: 0.3 })).connect(audio.destination);
-      }
-      sendProgram();
-      await audio.resume();
-      playing = true;
-    } catch (e) {
-      node = undefined;
-      toast(`The sound didn't start: ${e.message}`);
-    } finally { starting = false; }
-  }
-  $('play').textContent = playing ? 'Stop' : 'Play';
-  draw();
+  if (playing) { showPlaying(false); stopSound(); return; }
+  starting = true;
+  try {
+    node = await startSound();
+    node.port.onmessage = ({ data }) => { if (playing) { playT = data; requestAnimationFrame(draw); } };
+    sendProgram();
+    showPlaying(true);
+  } catch (e) { toast(`The sound didn't start: ${e.message}`); } finally { starting = false; }
 }
+whenStopped(() => { if (playing) showPlaying(false); });
 const sendProgram = (restart) => {
   const { prog: progB, knobs: knobsB } = otherChannel();
   node?.port.postMessage({ prog: good?.prog, knobs: values(), progB, knobsB, restart });
@@ -258,7 +248,7 @@ $('download').addEventListener('click', () => {
   const name = (set.name.replace(/[^\w -]+/g, '').trim() || 'My equations') + '.uf2';
   const url = URL.createObjectURL(new Blob([makeUf2(makeImage(set))], { type: 'application/octet-stream' }));
   el('a', { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setTimeout(() => URL.revokeObjectURL(url), 300000);
   toast(`Downloaded ${name}`);
 });
 async function openFile(f) {
@@ -272,6 +262,7 @@ async function openFile(f) {
     toast(`Opened ${set.name}. Undo brings the last set back.`);
   } catch (e) { toast(e.message); }
 }
+if (matchMedia('(pointer: coarse)').matches) $('file').removeAttribute('accept');   // phones can grey out .uf2 files
 $('open').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', () => { const [f] = $('file').files; $('file').value = ''; if (f) openFile(f); });
 addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });

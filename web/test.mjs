@@ -1,7 +1,7 @@
 // `make web-test`: the page's compiler, interpreter and file against the C++ core (tools/run_set.cpp).
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
+import { FUNCTIONS, compile, run, makeRegs, makeImage, makeUf2, readUf2, crc32, checkSet, LIMITS } from './compiler.js';
 import { ORIGINALS, GLITCHSTORM, MIXED, CLOCKED, LISTENING, EXTRAS, WAVEFORMS } from './sets.js';
 import { PATTERNS, parsePattern } from './patterns.js';
 import { toHash, fromHash } from './share.js';
@@ -217,13 +217,20 @@ for (const [what, h] of [['cut short', h2.slice(0, -40)], ['empty', '#e='], ['no
 console.log(`share links: ${h1.length} characters for one equation, ${h2.length} for a set`);
 
 // The guide: every example compiles, and its link opens the equation that is printed there.
-const guide = readFileSync('docs/Writing Equations.md', 'utf8');
-const examples = [...guide.matchAll(/```c\n([\s\S]*?)\n```\n\n\[Hear it: (.+)\]\([^#]*(#.+)\)/g)];
-check(examples.length > 0 && examples.length === guide.split('```c').length - 1, 'a guide example has no link');
+const guide = readFileSync('docs/Writing Equations.md', 'utf8'), reference = readFileSync('docs/Functions.md', 'utf8');
+for (const [page, text] of [['guide', guide], ['function reference', reference]]) {
+const examples = [...text.matchAll(/```c\n([\s\S]*?)\n```\n\n\[Hear it: (.+)\]\([^#]*(#.+)\)/g)];
+check(examples.length > 0 && examples.length === text.split('```c').length - 1, `${page}: an example has no link`);
 for (const [, src, name, hash] of examples) {
   const e = await fromHash(hash);
-  check(e.src === src && e.name === name, `guide: the link of "${name}" is another equation`);
+  check(e.src === src && e.name === name, `${page}: the link of "${name}" is another equation`);
+  const p = compile(src), r = makeRegs(p), mid = e.lo.map((lo, k) => lo + Math.round((e.hi[k] - lo) / 2));   // as the page starts
+  const heard = new Set(Array.from({ length: 4096 }, (_, i) => run(p, r, i * 7, ...mid, i * 7 >> 3, i * 42 & 255)));
+  check(heard.size > 1, `${page}: "${name}" is silent`);
 }
+console.log(`${page}: ${examples.length} examples`);
+}
+for (const f of [...FUNCTIONS, 'clk', 'other']) check(new RegExp(`^## .*\`${f}\\b`, 'm').test(reference), `function reference: ${f} is missing`);
 // Its plain versions of the helpers, as another (JavaScript) player would run them.
 const plain = Object.fromEntries([...guide.matchAll(/^\| `(\w+)\(([^)]*)\)` \| `([^`]+)` \|$/gm)].map(([, f, args, js]) => [f, new Function(...args.split(', '), 'min', 'max', `return (${js})`)]));
 for (const [f, args] of [['tri', ['t']], ['pent', ['t']], ['decay', ['t', '11']], ['vca', ['t', 't >> 5 & 255']]]) {
@@ -240,7 +247,7 @@ for (const [f, args] of [['tri', ['t']], ['pent', ['t']], ['decay', ['t', '11']]
     if (Math.abs(js - run(p, r, t, 0, 0, 0)) >= 1) { check(false, `guide: the plain mixer differs at t = ${t}`); break; }
   }
 }
-console.log(`guide: ${examples.length} examples, ${Object.keys(plain).length} plain versions`);
+console.log(`guide: ${Object.keys(plain).length} plain versions`);
 
 if (bad) { console.log(`${bad} failure(s)`); process.exit(1); }
 console.log('web tests passed');
