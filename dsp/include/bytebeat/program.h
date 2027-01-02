@@ -61,6 +61,7 @@ struct Runner {
     // step (0..255), so clk = in[0] >> 8; and the other channel's last sample.
     static constexpr uint32_t kInputs = 2;
     uint32_t in[kInputs] = {};
+    bool usesClk = false;
     void use(const Program* next);
     uint8_t run(uint32_t t, uint32_t a, uint32_t b, uint32_t c);
 };

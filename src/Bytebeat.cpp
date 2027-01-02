@@ -77,9 +77,9 @@ struct Bytebeat : Module {
         configInput(PITCH_CV, "Pitch CV (1 V/oct)");
         configInput(SPREAD_CV, "Spread CV");
         configInput(TIME_CV, "FX time CV");
-        configInput(FX_CV, "FX amount CV");
-        configInput(RESET_INPUT, "Reset (t = 0, plucks the low pass gate)");
-        configInput(CLOCK_INPUT, "Clock (syncs the delay time)");
+        configInput(FX_CV, "FX amount CV (low pass gate: a trigger plucks it)");
+        configInput(RESET_INPUT, "Reset (t = 0)");
+        configInput(CLOCK_INPUT, "Clock (delay time; the equations too, with Clock sync in the menu)");
         configOutput(OUT_A, "Channel A");
         configOutput(OUT_B, "Channel B");
         lightDivider.setDivision(64);
@@ -113,6 +113,7 @@ struct Bytebeat : Module {
         in.cvFx = inputs[FX_CV].getVoltage();
         in.reset = resetIn.process(inputs[RESET_INPUT].getVoltage(), 0.5f, 1.5f);
         in.clock = clockIn.process(inputs[CLOCK_INPUT].getVoltage(), 0.5f, 1.5f);
+        in.clockPatched = inputs[CLOCK_INPUT].isConnected();
         in.fxButton = params[FX_BUTTON].getValue() > 0.f;
         if (linkButton.process(params[LINK_BUTTON].getValue() > 0.f)) engine.pressLink();
         if (editButton.process(params[EDIT_BUTTON].getValue() > 0.f)) engine.pressEdit();
@@ -159,6 +160,7 @@ struct Bytebeat : Module {
         json_object_set_new(root, "fxStored", fxStored);
         json_object_set_new(root, "cvTarget", json_integer((int)s.cvTarget));
         json_object_set_new(root, "equationSet", json_integer((int)s.set));
+        json_object_set_new(root, "clockSync", json_integer((int)s.sync));
         if (!customPath.empty()) json_object_set_new(root, "customPath", json_string(customPath.c_str()));
         json_object_set_new(root, "dcBlock", json_boolean(dcBlock));
         json_t* stored = json_array();
@@ -187,6 +189,8 @@ struct Bytebeat : Module {
         if (json_t* j = json_object_get(root, "cvTarget")) s.cvTarget = (bb::CvTarget)(json_integer_value(j) ? 1 : 0);
         json_t* setJ = json_object_get(root, "equationSet");   // missing in patches from when GlitchStorm was the only set
         s.set = setJ ? (bb::Set)clamp((int)json_integer_value(setJ), 0, (int)bb::Set::Count - 1) : bb::Set::GlitchStorm;
+        json_t* syncJ = json_object_get(root, "clockSync");
+        s.sync = syncJ ? (bb::ClockSync)clamp((int)json_integer_value(syncJ), 0, (int)bb::ClockSync::Count - 1) : bb::ClockSync::Off;
         if (json_t* j = json_object_get(root, "customPath"))
             if (!loadCustom(json_string_value(j))) customPath = json_string_value(j);   // moved: keep the path in the patch
         if (json_t* j = json_object_get(root, "dcBlock")) dcBlock = json_boolean_value(j);
@@ -266,6 +270,9 @@ struct BytebeatWidget : ModuleWidget {
             else osdialog_message(OSDIALOG_WARNING, OSDIALOG_OK, "That isn't an equation file from the Bytebeat editor page, or it's damaged.");
             std::free(path);
         }));
+        menu->addChild(createIndexSubmenuItem(
+            "Clock sync", {"Off (delay time only)", "Split: CLOCK = rhythm, PITCH = tone", "Octaves: PITCH in octaves of the clock"},
+            [&s]() { return (size_t)s.sync; }, [&s](size_t i) { s.sync = (bb::ClockSync)i; }));
         menu->addChild(createSubmenuItem("Effects kept on", "", [&s](Menu* sub) {
             const char* names[bb::kNumFx] = {"", "BIT: bitcrush", "XOR: cross-mod", "BIT + XOR: filter", "DLY: delay", "DLY + XOR: low pass gate"};
             for (int f = 1; f < bb::kNumFx; f++)

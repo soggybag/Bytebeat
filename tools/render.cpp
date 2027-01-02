@@ -90,7 +90,7 @@ int main() {
         e.state.fx = f;
         for (int i = 0; i < 4 * sr; i++) {
             const float ramp = (float)i / (4 * sr);
-            if (f == bytebeat::Fx::Gate) e.in.reset = i % (sr / 4) < 100;   // plucked four times a second
+            if (f == bytebeat::Fx::Gate) e.in.cvFx = i % (sr / 4) < 100 ? 5.f : 0.f;   // plucked four times a second
             e.in.fxTime = f == bytebeat::Fx::Delay ? 0.55f : ramp;
             e.in.fxAmount = f == bytebeat::Fx::Delay ? 0.6f : f == bytebeat::Fx::Gate ? 0.f : 0.8f;
             float a, b;

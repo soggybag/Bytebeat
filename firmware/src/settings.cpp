@@ -121,6 +121,7 @@ static bool read(Settings &s) {
     }
     if (r.version == 2) reinterpret_cast<uint8_t *>(&r.s.state)[offsetof(bytebeat::State, set)] = 0;  // was padding
     s = r.s;
+    s.state.sync = bytebeat::ClockSync::Off;  // VCV only for now, and padding in older records
     if (s.state.set >= bytebeat::Set::Count) s.state.set = bytebeat::Set::GlitchStorm;
     return true;
 }

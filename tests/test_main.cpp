@@ -410,6 +410,56 @@ static void testClockAndOther() {
     CHECK(same && o.algo(1) == 1);
 }
 
+// Clock sync, over uneven pulses: the pattern counts pulses whatever PITCH says, and holds when they stop.
+static void testClockSync() {
+    for (Set set : {Set::GlitchStorm, Set::Originals})
+        for (ClockSync sync : {ClockSync::Off, ClockSync::Split, ClockSync::Octaves})
+            for (float pitch : {0.2f, 5.f / 7.f, 0.9f}) {
+                Engine e;
+                e.init(48000);
+                e.state.set = set, e.state.sync = sync, e.state.fx = Fx::Off;
+                e.in.knob[K_PITCH] = pitch;
+                const bool split = sync == ClockSync::Split;
+                for (int p = 0; p < 40; p++) {
+                    e.in.reset = p == 20;      // together with the pulse: step 0
+                    e.in.clock = true;
+                    run(e, 1);
+                    e.in.clock = e.in.reset = false;
+                    const uint32_t step = p < 20 ? p : p - 20, at = e.songT(0);
+                    const int n = 5990 + 10 * (p % 3);
+                    run(e, n - 2);
+                    const uint32_t end = e.songT(0);
+                    run(e, 1);
+                    if (sync == ClockSync::Off) {
+                        CHECK(e.songT(0) == e.t(0));
+                    } else if (p > 2) {
+                        // Each pulse starts a power of two of t; within it, t goes on to just before the next.
+                        uint32_t size = 2048;
+                        if (!split) {
+                            const float want = e.rate(0) * 6000.f / 48000.f;
+                            size = 1u << (int)std::lround(std::log2(want));
+                        }
+                        CHECK(at == step * size);
+                        CHECK(end / size == step);
+                        if (!split || set == Set::Originals) CHECK(end % size > size * 98 / 100);
+                    }
+                }
+                if (sync == ClockSync::Off) continue;
+                const uint32_t held = e.songT(0) >> 11;
+                run(e, 48000);
+                if (split) CHECK(e.songT(0) >> 11 == held);
+                e.in.clockPatched = false;     // pulled out: back to PITCH
+                run(e, 1);
+                CHECK(e.songT(0) == e.t(0));
+            }
+    // The rhythm-and-tone versions of our own set hold up at any mix of counters and speeds.
+    unsigned long sum = 0;
+    for (const Equation& q : kOriginals)
+        for (uint32_t r : {1u, 100u, 256u, 5000u, 4000000u})
+            for (uint32_t i = 0; i < 20000; i++) sum += q.split(i * 77u, i * 1234567u, r, q.aMax, q.bMax, q.cMax);
+    CHECK(sum > 0);
+}
+
 static void testFilterAndGate() {
     Engine e;
     e.init(48000);
@@ -434,17 +484,45 @@ static void testFilterAndGate() {
     g.in.fxTime = 0.3f, g.in.fxAmount = 0.f;
     run(g, 48000);
     CHECK(rmsA(g, 4800) < 0.001f);    // closed
-    g.in.reset = true;                // plucked: sounds, then dies away
-    CHECK(rmsA(g, 2400) > 0.05f);
+    g.in.reset = true;                // RESET restarts the equation, and leaves the gate alone
+    CHECK(rmsA(g, 2400) < 0.001f);
     g.in.reset = false;
+    // A 1 ms trigger plucks it: sounds, then dies away. The same wherever it lands in the control cycle.
+    float least = 9.f, most = 0.f;
+    for (int late = 0; late < 32; late += 5) {
+        run(g, 96000 + late);
+        CHECK(rmsA(g, 2400) < 0.001f);
+        g.in.reset = true, run(g, 1), g.in.reset = false;   // the same piece of the equation each time
+        g.in.cvFx = 5.f, run(g, 48), g.in.cvFx = 0.f;
+        const float r = rmsA(g, 2400);
+        least = std::fmin(least, r), most = std::fmax(most, r);
+    }
+    CHECK(least > 0.05f && most < least * 1.1f);
+    // An envelope that rises to 3 V in 50 ms only opens it part way: no pluck.
+    auto firstMoments = [&g](float ms) {
+        run(g, 96000);
+        g.in.reset = true, run(g, 1), g.in.reset = false;
+        double sum = 0;
+        float a, b;
+        for (int i = 0; i < 960; i++) {
+            g.in.cvFx = std::fmin(3.f, 3.f * (float)i / (48.f * ms));
+            g.process(a, b);
+            sum += (double)(a * a);
+        }
+        g.in.cvFx = 0.f;
+        return std::sqrt(sum / 960);
+    };
+    const double slow = firstMoments(50.f), fast = firstMoments(0.5f);
+    CHECK(slow < 0.2 * fast);
     run(g, 96000);
     CHECK(rmsA(g, 4800) < 0.001f);
     g.in.cvFx = 5.f;                  // 5 V on AMOUNT = fully open
     run(g, 4800);
     CHECK(rmsA(g, 48000) > 0.1f);
-    g.in.fxTime = 0.f, g.in.cvFx = 0.f;   // VCA: closes at once, RESET doesn't pluck it
+    g.in.fxTime = 0.f, g.in.cvFx = 0.f;   // VCA: closes at once, and a trigger only opens it while it's high
     run(g, 2400);
-    g.in.reset = true;
+    g.in.cvFx = 5.f, run(g, 48), g.in.cvFx = 0.f;
+    run(g, 2400);
     CHECK(rmsA(g, 4800) < 0.001f);
 }
 
@@ -514,6 +592,7 @@ int main() {
     testFxDry();
     testControlTiming();
     testClockAndOther();
+    testClockSync();
     testFilterAndGate();
     testFxChain();
     if (failures) {

@@ -68,7 +68,10 @@ bool CustomSet::loadUf2(const uint8_t* file, size_t size) {
 
 void Runner::use(const Program* next) {
     p = next;
-    if (p) std::memcpy(r + 4, p->constant, p->numConst * sizeof(uint32_t));
+    usesClk = false;
+    if (!p) return;
+    std::memcpy(r + 4, p->constant, p->numConst * sizeof(uint32_t));
+    for (int i = 0; i < p->numOps; i++) usesClk |= (Op)(p->op[i] & 255) == Op::In && p->op[i] >> 24 == 0;
 }
 
 // The module runs this 40000 times a second per channel, so each operation jumps straight to the next one's code

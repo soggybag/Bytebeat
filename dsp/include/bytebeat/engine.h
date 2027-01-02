@@ -22,6 +22,14 @@ enum class Fx : uint8_t { Off, Crush, Xmod, Filter, Delay, Gate, Count };
 constexpr int kNumFx = (int)Fx::Count;
 enum class Set : uint8_t { GlitchStorm, Originals, Custom, Count };       // Custom: from the equation editor page
 enum class CvTarget : uint8_t { Both, AOnly };                         // free mode: where the CVs go
+// What CLOCK does to the equations, at 2048 of t per pulse (so t >> 11 counts pulses, as clk does). Equations that use
+// clk already follow it, and are left alone.
+enum class ClockSync : uint8_t {
+    Off,        // t runs at PITCH; CLOCK only sets the delay time
+    Split,      // CLOCK runs the rhythm, PITCH the tone
+    Octaves,    // t runs at the octave of the clock nearest to PITCH: the equation as written, in time
+    Count
+};
 
 struct Inputs {
     float knob[K_CHANNEL_COUNT] = {0.f, 0.5f, 0.5f, 0.5f, 0.5f};
@@ -31,6 +39,7 @@ struct Inputs {
     float cvFx = 0.f;                                                // volts, added to FX AMOUNT
     float cvSpread = 0.f, cvTime = 0.f;                              // volts, added to SPREAD / FX TIME
     bool reset = false, clock = false;                               // gate levels
+    bool clockPatched = true;                                        // VCV: a cable is in CLOCK. The module can't tell
     bool fxButton = false;                                           // FX button level: tap = next, hold = keep on
 };
 
@@ -44,6 +53,7 @@ struct State {
     float fxStored[kNumFx][2] = {{0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}, {0.5f, 0.f}};  // TIME, AMOUNT
     CvTarget cvTarget = CvTarget::Both;
     Set set = Set::Originals;                 // what a new module starts with
+    ClockSync sync = ClockSync::Off;          // here in what was padding: the firmware saves this struct as it is
     float stored[2][K_CHANNEL_COUNT] = {{0.f, 0.5f, 0.5f, 0.5f, 0.5f}, {0.f, 0.5f, 0.5f, 0.5f, 0.5f}};
 };
 
@@ -83,6 +93,7 @@ public:
     uint32_t t(int ch) const { return ch_[ch].t; }
     int algo(int ch) const { return ch_[ch].eq; }
     float rate(int ch) const { return ch_[ch].rate; }
+    uint32_t songT(int ch) const { return ch_[ch].play; }       // the t the equation heard (its rhythm, when split)
     uint32_t clockFine() const { return clkFine_; }             // clk * 256 + how far through the step
     float delayTime(int ch) const { return delay_[ch].time; }   // seconds (slewed)
 
@@ -94,6 +105,9 @@ private:
         int eq = 0;
         uint32_t a = 0, b = 0, c = 0;
         uint8_t sample = 128;
+        uint32_t play = 0, pulseT = 0;        // what the equation heard; t at the last clock pulse
+        uint32_t ratio = 256;                 // Split: how fast t runs against the clock's, in 256ths
+        int octave = 0;                       // Octaves: above (or below) 2048 per pulse
     };
     struct Delay {
         std::vector<uint8_t> buf;
@@ -105,6 +119,9 @@ private:
 
     void controlStep(int slot);
     void countClock(bool resetEdge, bool clockEdge);
+    bool synced() const { return state.sync != ClockSync::Off && clkSeen_ && in.clockPatched; }
+    void updateSync(Channel& c);
+    uint8_t play(int ch, const Equation& e);
     void updateA();
     void updateB();
     void resolve(int ch, const float knob[K_CHANNEL_COUNT], float cvScale);
@@ -113,6 +130,7 @@ private:
     void updateDelay();
     void updateFilter();
     void updateGate();
+    void gateTrigger();
     void fxButton(bool down);
     float delayProcess(Delay& d, float x, float target, float amount);
 
@@ -145,6 +163,8 @@ private:
     // Low pass gate: one envelope for both channels.
     float gateEnv_ = 0.f, gateAttack_ = 0.f, gateDecay_ = 0.f, gateK_ = 0.f, gateLp1_[2] = {}, gateLp2_[2] = {};
     float gateDc_[2] = {}, dcK_ = 0.f;
+    bool gateArmed_ = false;                             // the AMOUNT CV has been low: a fast rise plucks
+    uint32_t gateRise_ = 0;                              // samples since it left low
     bool gateStruck_ = false, gateVca_ = false, delayWasOn_ = false;
 };
 

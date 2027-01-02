@@ -77,9 +77,9 @@ If a Mac build fails because GitHub had no Mac free, choose **Re-run failed jobs
 | | XOR: cross-mod between the channels; TIME picks XOR / AND / OR / ring / minus, AMOUNT crossfades into it |
 | | BIT: TIME = sample-and-hold (1–32 samples), AMOUNT = bits (8 → 1) |
 | | XOR + BIT, filter (FLT): resonant low-pass; TIME = cutoff (30 Hz – 16 kHz), AMOUNT = resonance |
-| | DLY + XOR, low pass gate (LPG): AMOUNT = how far open (5 V on its CV opens it fully), TIME = decay (20 ms – 4 s). RESET plucks it. TIME fully down = a plain VCA |
+| | DLY + XOR, low pass gate (LPG): AMOUNT = how far open (5 V on its CV opens it fully), TIME = decay (20 ms – 4 s). A trigger or gate into its CV plucks it, and a gate holds it open (v2.0.1 and older: RESET plucks it instead). TIME fully down = a plain VCA |
 | **RESET** | Rising edge: `t` = 0 on both channels |
-| **CLOCK** | Sets the delay time from the clock period |
+| **CLOCK** | Sets the delay time from the clock period. VCV only for now, **Clock sync** in the context menu: **Split** = CLOCK runs the rhythm (2048 of `t` per pulse, so 16th notes suit most equations) and PITCH the tone; **Octaves** = `t` runs in step with the clock, and PITCH moves it in octaves (SPREAD's Detune does nothing). When the clock stops, the pattern holds its place; unplugged, it runs free |
 | **OUT A / OUT B** | ±5 V. DC removed (menu option); the hardware output is DC-coupled, so its firmware does the same |
 
 Context menu: equation set (GlitchStorm, our own 16 originals, or custom from the editor); effects kept on; SPREAD mode; where CVs go in free mode (both channels or A only); DC removal.

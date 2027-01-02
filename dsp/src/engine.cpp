@@ -92,14 +92,51 @@ void Engine::pickup(const float raw[K_CHANNEL_COUNT]) {
 // lasts on the module. Slot 0 is left free, because the firmware copies its inputs there.
 void Engine::controlStep(int slot) {
     switch (slot) {
-        case 2: updateA(); break;
-        case 7: updateB(); break;
+        case 2: updateA(), updateSync(ch_[0]); break;
+        case 7: updateB(), updateSync(ch_[1]); break;
         case 12: fxButton(in.fxButton), updateFx(); break;
         case 17: updateDelay(); break;
         case 22: updateFilter(); break;
         case 27: updateGate(); break;
         default: break;
     }
+}
+
+// How PITCH compares with the clock's own speed, 2048 of t per pulse.
+void Engine::updateSync(Channel& c) {
+    if (!synced()) return;
+    const float ratio = c.rate * (float)clkPeriod_ / (2048.f * fs_);
+    c.ratio = (uint32_t)std::max(1.f, ratio * 256.f + 0.5f);
+    const float oct = std::log2(ratio);
+    // Past the halfway point before it moves, so a knob or CV resting there doesn't flicker.
+    if (std::fabs(oct - (float)c.octave) > 0.6f) c.octave = std::min(8, std::max(-8, (int)std::lround(oct)));
+}
+
+// One sample of a channel's equation.
+uint8_t Engine::play(int i, const Equation& e) {
+    Channel& c = ch_[i];
+    Runner& custom = runner_[i];
+    uint32_t t = c.t;
+    if (synced() && !(custom.p && custom.usesClk)) {
+        // Late pulses (and a reset, until the next one) hold the end of the step.
+        constexpr float kEnd = 0.9999f;
+        const float through = clkWait_ ? kEnd : std::min(kEnd, (float)clkSince_ / (float)clkPeriod_);
+        const int bits = 11 + (state.sync == ClockSync::Octaves ? c.octave : 0);
+        const bool offset = i == 1 && state.linked && state.spread == Spread::Offset;
+        t = (clkCount_ << bits) + (uint32_t)(through * (float)(1u << bits));
+        if (state.sync == ClockSync::Split) {
+            if (!custom.p && e.split) {
+                c.play = t + (offset ? offset_ : 0u);
+                return e.split(c.t, c.play, c.ratio, c.a, c.b, c.c);
+            }
+            // One counter for everything: the clock's above bit 11, and below it PITCH's, which starts again each pulse.
+            const Channel& from = offset ? ch_[0] : c;
+            t = (clkCount_ << 11) | ((from.t - from.pulseT) & 2047);
+        }
+        if (offset) t += offset_;
+    }
+    c.play = t;
+    return custom.p ? custom.run(t, c.a, c.b, c.c) : e.fn(t, c.a, c.b, c.c);
 }
 
 void Engine::updateA() {
@@ -230,6 +267,19 @@ void Engine::updateGate() {
     }
 }
 
+// A trigger or gate at the AMOUNT jack plucks the low pass gate: from under 1 V to over 2.5 V within 3 ms. It is caught
+// here, every sample, so even a 1 ms trigger opens the gate all the way. A slower envelope just opens it as far as it
+// goes. As with every effect's CV, only while the gate is the selected effect.
+void Engine::gateTrigger() {
+    if (in.cvFx < 1.f) {
+        gateArmed_ = true, gateRise_ = 0;
+    } else if (gateArmed_) {
+        const bool fast = ++gateRise_ <= (uint32_t)(0.003f * fs_);
+        if (!fast || in.cvFx > 2.5f) gateArmed_ = false;
+        if (fast && in.cvFx > 2.5f && state.fx == Fx::Gate) gateStruck_ = true;
+    }
+}
+
 float Engine::delayProcess(Delay& d, float x, float target, float amount) {
     const size_t len = d.buf.size();
     d.time += (target - d.time) * slew_;
@@ -275,10 +325,10 @@ void Engine::countClock(bool resetEdge, bool clockEdge) {
 }
 
 void Engine::process(float& outA, float& outB) {
+    const bool pulse = (in.reset && !lastReset_) || (in.clock && !lastClock_);
     countClock(in.reset && !lastReset_, in.clock && !lastClock_);
     if (in.reset && !lastReset_) {
         for (auto& c : ch_) c.t = 0, c.frac = 0.f;
-        gateStruck_ = true;   // plucks the low pass gate, if it's on
     }
     lastReset_ = in.reset;
     if (in.clock && !lastClock_) {
@@ -310,13 +360,15 @@ void Engine::process(float& outA, float& outB) {
     } else {
         advance(ch_[1]);
     }
+    if (pulse)
+        for (auto& c : ch_) c.pulseT = c.t;
     const Equation* set = state.set == Set::Originals ? kOriginals : kEquations;
     const uint32_t before[2] = {ch_[0].sample, ch_[1].sample};
     for (int i = 0; i < 2; i++) {
         Channel& c = ch_[i];
         runner_[i].in[0] = clkSeen_ ? clkFine_ : c.t >> 3;   // no clock yet: a step every 2048 of t
         runner_[i].in[1] = before[1 - i];
-        c.sample = runner_[i].p ? runner_[i].run(c.t, c.a, c.b, c.c) : set[c.eq].fn(c.t, c.a, c.b, c.c);
+        c.sample = play(i, set[c.eq]);
     }
 
     // The chain, always in this order: cross-mod, bitcrush, filter, gate, delay (last, so echoes ring on after
@@ -348,6 +400,7 @@ void Engine::process(float& outA, float& outB) {
             y[i] = softClip(v2);
         }
     }
+    gateTrigger();
     if (fxActive(Fx::Gate)) {
         const float open = fxAmount_[(int)Fx::Gate];
         if (gateVca_) gateStruck_ = false;
